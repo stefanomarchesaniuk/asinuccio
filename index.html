@@ -2812,31 +2812,62 @@ function mandaLink(){
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(()=>toast("Link copiato")).catch(()=>toast("Non riesco a copiare il link: usa il QR"));
 }
 /* ---------- Classifica in diretta ---------- */
-// Il telefono che tiene il tavolo manda la classifica a ntfy.sh (gratuito, senza account), gli ospiti la ricevono.
-// Nel QR c'è una chiave casuale (S.canale): da lì vengono sia il nome del canale sia la cifratura, quindi il servizio non legge nomi né importi.
-const SERVIZIO = "https://ntfy.sh";
+// Il telefono che tiene il tavolo manda la classifica a due server MQTT pubblici (gratuiti, senza account), gli ospiti ascoltano entrambi: ne basta uno.
+// Nel QR c'è una chiave casuale (S.canale): da lì vengono sia il nome del canale sia la cifratura, quindi i server non leggono nomi né importi.
+const SERVER = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt"];
 const b64 = u => { let b = ""; u.forEach(x=>{ b += String.fromCharCode(x); }); return btoa(b); };
 const deB64 = t => Uint8Array.from(atob(t), c=>c.charCodeAt(0));
 const nuovoCanale = () => b64(crypto.getRandomValues(new Uint8Array(16))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const sha = t => crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(b=>new Uint8Array(b));
 async function apriCanale(k){
   const [n, c] = await Promise.all([sha("nome:"+k), sha("chiave:"+k)]);
-  return {url:SERVIZIO+"/asinuccio-"+[...n.slice(0,16)].map(x=>x.toString(16).padStart(2,"0")).join(""),
+  return {nome:"asinuccio/"+[...n.slice(0,16)].map(x=>x.toString(16).padStart(2,"0")).join(""),
     chiave:await crypto.subtle.importKey("raw", c, "AES-GCM", false, ["encrypt","decrypt"])};
 }
-// Chi tiene il tavolo: manda solo dopo il primo invito e solo se la classifica è cambiata (o se la copia sul servizio, che dura 12 ore, invecchia).
+// MQTT 3.1.1 ridotto all'osso: collegarsi, mandare un messaggio che il server conserva, ascoltare.
+const mqttTesto = t => { const b = new TextEncoder().encode(t); return [b.length>>8, b.length&255, ...b]; };
+function mqttPacco(tipo, corpo){ const l = []; let n = corpo.length; do{ let x = n%128; n = n>>7; if(n) x |= 128; l.push(x); }while(n); return new Uint8Array([tipo, ...l, ...corpo]); }
+function mqtt(url, su){ // su.pronto(), su.pacco(tipo, corpo), su.chiuso()
+  const ws = new WebSocket(url, "mqtt"); ws.binaryType = "arraybuffer";
+  let buf = new Uint8Array(0), finito = false, visto = Date.now(), ping = null;
+  const chiudi = ()=>{ if(finito) return; finito = true; clearInterval(ping); clearTimeout(attesa); try{ ws.close(); }catch(e){} su.chiuso(); };
+  const attesa = setTimeout(chiudi, 10000);
+  const manda = p => { try{ ws.send(p); }catch(e){ chiudi(); } };
+  ws.onopen = ()=>manda(mqttPacco(0x10, [...mqttTesto("MQTT"), 4, 2, 0, 60, ...mqttTesto("asi"+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,"0")).join(""))]));
+  ws.onclose = ws.onerror = chiudi;
+  ws.onmessage = ev=>{
+    visto = Date.now();
+    const a = new Uint8Array(ev.data), u = new Uint8Array(buf.length+a.length); u.set(buf); u.set(a, buf.length); buf = u;
+    for(;;){ // un messaggio può contenere più pacchetti, o solo un pezzo
+      let n = 0, i = 1, m = 1; for(;;){ if(i>=buf.length) return; const x = buf[i++]; n += (x&127)*m; m *= 128; if(!(x&128)) break; if(i>4) return chiudi(); }
+      if(buf.length<i+n) return;
+      const tipo = buf[0], corpo = buf.slice(i, i+n); buf = buf.slice(i+n);
+      if(tipo===0x20){ if(corpo[1]) return chiudi(); clearTimeout(attesa);
+        ping = setInterval(()=>{ if(Date.now()-visto>50000) chiudi(); else manda(new Uint8Array([0xc0,0])); }, 20000); su.pronto(); }
+      else su.pacco(tipo, corpo);
+      if(finito) return;
+    }
+  };
+  return {manda, chiudi};
+}
+const consegna = (url, nome, testo) => new Promise((si,no)=>{ // vero solo quando il server conferma
+  const t = setTimeout(()=>c.chiudi(), 12000);
+  const c = mqtt(url, {pronto(){ c.manda(mqttPacco(0x33, [...mqttTesto(nome), 0, 1, ...new TextEncoder().encode(testo)])); },
+    pacco(tipo){ if(tipo===0x40){ si(true); c.chiudi(); } }, chiuso(){ clearTimeout(t); no(new Error("chiuso")); }});
+});
+// Chi tiene il tavolo: manda solo dopo il primo invito e solo se la classifica è cambiata (o se la copia sui server invecchia: sono pubblici e possono svuotarsi).
 let mandando = false, mandaTimer = null, mandaKo = false;
 const classificaBreve = () => JSON.stringify([S.history.length, Object.values(totals()).map(o=>[o.name, o.ci, o.sum]).sort((a,b)=>b[2]-a[2])]);
 async function pubblica(){
   if(OSPITE || !S.invitato || !S.canale || mandando) return;
   const k = S.canale, c = classificaBreve(), p = S.pubblicato;
-  if(p && p.k===k && p.c===c && Date.now()-p.t<6*3600e3){ if(mandaKo){ mandaKo = false; render(); } return; }
+  if(p && p.k===k && p.c===c && Date.now()-p.t<3600e3){ if(mandaKo){ mandaKo = false; render(); } return; }
   mandando = true; clearTimeout(mandaTimer); let ok = false;
   try{
     const can = await apriCanale(k), iv = crypto.getRandomValues(new Uint8Array(12)), t = Date.now();
     const cif = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, can.chiave, new TextEncoder().encode(JSON.stringify([t, ...JSON.parse(c)]))));
-    const ris = await fetch(can.url, {method:"POST", body:b64(iv)+"."+b64(cif)});
-    ok = ris.ok; if(ok){ S.pubblicato = {k, c, t}; save(); }
+    ok = await Promise.any(SERVER.map(u=>consegna(u, can.nome, b64(iv)+"."+b64(cif))));
+    if(ok){ S.pubblicato = {k, c, t}; save(); }
   }catch(e){}
   mandando = false;
   if(mandaKo===ok){ mandaKo = !ok; render(); }
@@ -2844,24 +2875,28 @@ async function pubblica(){
   else if(c!==classificaBreve() || k!==S.canale) pubblica(); // cambiata mentre partiva
 }
 // Ospite: resta in ascolto; a ogni collegamento arriva subito l'ultima classifica mandata.
-let ascolto = null, ascoltoOk = false, ascoltoTimer = null;
+let ascolti = [], ascoltoOk = false, giro = 0;
 async function ascolta(){
   if(!OSPITE || !S.canale) return;
-  clearTimeout(ascoltoTimer); if(ascolto){ ascolto.close(); ascolto = null; }
+  const g = ++giro; ascolti.forEach(c=>c && c.chiudi()); ascolti = [];
   let can; try{ can = await apriCanale(S.canale); }catch(e){ return; }
-  if(ascolto) return;
-  const es = ascolto = new EventSource(can.url+"/sse?since=latest");
-  es.onopen = ()=>{ ascoltoOk = true; mostraLive(); };
-  es.onerror = ()=>{ if(es!==ascolto) return; ascoltoOk = false; mostraLive(); if(es.readyState===2) ascoltoTimer = setTimeout(ascolta, 20000); };
-  es.onmessage = async ev=>{
-    try{
-      const [iv, cif] = JSON.parse(ev.data).message.split(".").map(deB64);
-      const [t, mani, righe] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, can.chiave, cif)));
-      if(S.live && S.live.t>=t) return; // più vecchia di quella che ho
-      S.live = {t, mani, righe:righe.map(([n,c,v])=>({name:String(n).slice(0,24), ci:c|0, sum:v|0}))};
-      save(); mostraLive();
-    }catch(e){} // messaggio non nostro
-  };
+  if(g!==giro) return;
+  const su = SERVER.map(()=>false), stato = ()=>{ ascoltoOk = su.some(x=>x); mostraLive(); };
+  const apri = i => { if(g!==giro) return;
+    ascolti[i] = mqtt(SERVER[i], {
+      pronto(){ ascolti[i].manda(mqttPacco(0x82, [0, 1, ...mqttTesto(can.nome), 0])); },
+      pacco(tipo, c){ if(tipo===0x90){ su[i] = c[2]!==0x80; stato(); } else if((tipo&0xf0)===0x30) ricevi(can, new TextDecoder().decode(c.slice(2+c[0]*256+c[1]))); },
+      chiuso(){ if(g!==giro) return; su[i] = false; stato(); setTimeout(()=>apri(i), 8000); }}); };
+  SERVER.forEach((_,i)=>apri(i));
+}
+async function ricevi(can, testo){
+  try{
+    const [iv, cif] = testo.split(".").map(deB64);
+    const [t, mani, righe] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, can.chiave, cif)));
+    if(S.live && S.live.t>=t) return; // più vecchia di quella che ho, o la stessa dall'altro server
+    S.live = {t, mani, righe:righe.map(([n,c,v])=>({name:String(n).slice(0,24), ci:c|0, sum:v|0}))};
+    save(); mostraLive();
+  }catch(e){} // messaggio non nostro
 }
 function renderLive(){
   const l = S.live, mani = l ? l.mani : 0;

@@ -10,8 +10,10 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 
 ## Classifica in diretta
 - Solo per gli ospiti, in fondo alla scheda Mano (`renderLive()`, `#live`); a loro "Come funziona" non compare.
-- `S.canale` = chiave casuale, ottavo elemento dell'invito. Da lì nome del canale su ntfy.sh e chiave AES-GCM (`apriCanale()`): il servizio vede solo testo cifrato. `pubblica()` (chi tiene il tavolo, solo dopo il primo invito e solo se la classifica cambia) e `ascolta()` (ospiti, EventSource con `since=latest`). Azzera tutto = canale nuovo.
-- Limiti di ntfy.sh senza account: 250 messaggi al giorno, 4096 byte a messaggio, copia conservata 12 ore. Se non risponde: avviso e nuovo tentativo ogni 20 secondi; le mani restano comunque salvate sul telefono.
+- `S.canale` = chiave casuale, ottavo elemento dell'invito. Da lì nome del canale e chiave AES-GCM (`apriCanale()`): i server vedono solo testo cifrato. Azzera tutto = canale nuovo.
+- Trasporto: due server MQTT pubblici (`SERVER`: EMQX e HiveMQ) via WebSocket, con un client minimo (`mqtt()`). `pubblica()` manda a entrambi un messaggio conservato, solo dopo il primo invito e solo se la classifica cambia; basta una conferma. `ascolta()`/`ricevi()` negli ospiti: vale il messaggio più recente.
+- Sono server di prova, senza garanzie: se non rispondono c'è un avviso e si riprova ogni 20 secondi; le mani restano comunque salvate sul telefono.
+- ntfy.sh non va usato: dal 16 dicembre 2026 blocca gli invii dalle pagine web di altri siti.
 
 ## Codice
 - Valori: `S.base` per le piccole; le altre = base x `MULT` salvo `S.custom`; `ricalcola()`, `migra()`. `renderValori()` per chi tiene il tavolo, `renderValoriOspite()` in sola lettura.
