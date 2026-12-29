@@ -15,6 +15,13 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 - Sono server di prova, senza garanzie: se non rispondono c'è un avviso e si riprova ogni 20 secondi; le mani restano comunque salvate sul telefono.
 - ntfy.sh non va usato: dal 16 dicembre 2026 blocca gli invii dalle pagine web di altri siti.
 
+## Tavolo, basi e asini
+- L'ordine di `S.players` = posti a tavola: indice 0 in basso, poi antiorario (`postiTavolo()`, `tavolo()`). `daStefano()` mette Stefano in basso una volta sola (`S.posti`). Riordino in Impostazioni (`renderPosti()`, scambio con trascinamento o due tocchi).
+- Mano in corso: `S.presa = {basi:[id|null x3], asini:[id]}`; schermata `renderBasi()` in `#basi`, azioni `b-*`, trascinamento con `data-drag` / `data-seat`. Solo chi tiene il tavolo.
+- Alla chiusura, per giocatore: `nb` (basi vinte), `b` (centesimi incassati), `as`, `an` (saldo asini; paga chi ha la 3ª base, se manca vale 0). `nu` resta solo accuse.
+- "Chi paga chi" usa solo le accuse. Classifica, Astro, grafici: `contributi()` = accuse + (b - media b della mano) + an.
+- "Chiudi mano" con meno di 3 basi chiede un secondo tocco.
+
 ## Serate
 - `S.serate` = serate chiuse: `{id (ISO), mani, valori, salvata}`. "Azzera tutto" NON le cancella. Ogni mano ha `data`, `time`, `val` (valori in vigore).
 - "Chiudi serata" archivia, svuota `S.history`, apre l'Astro con "Salva su iCloud" (`navigator.share` di PNG + JSON; una pagina web non può scrivere in iCloud senza un tocco). Cartella indicata all'utente: iCloud Drive/Asinuccio.

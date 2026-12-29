@@ -343,11 +343,45 @@ nav button[aria-current="page"]{color:var(--accent)}
 .qr{background:#fff; border-radius:12px; padding:6px; width:100%; max-width:300px; margin:0 auto}
 .qr svg{display:block; width:100%; height:auto}
 .who .card.invito{max-height:92vh}
+/* Tavolo in cerchio */
+.tavolo{position:relative; width:100%}
+.posto{position:absolute; transform:translate(-50%,-50%); width:72px; display:flex; justify-content:center}
+.sedia{position:relative; width:72px; min-height:50px; padding:4px 2px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; font-weight:700; font-size:13px; line-height:1.15; text-align:center; overflow-wrap:anywhere; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+.sedia .dot{width:8px; height:8px}
+.sedia .pa{font-size:10.5px; font-weight:700; line-height:1.15}
+.sedia.has{border-color:var(--pc); background:color-mix(in srgb, var(--pc) 16%, var(--surface))}
+.sedia.cur{border-color:var(--pc); box-shadow:0 0 0 3px var(--pc)}
+.centro{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; width:calc(100% - 156px)}
+.tavolo.fitto .sedia{width:62px; font-size:12px; border-radius:11px}
+.sposta [data-drag]{touch-action:none; cursor:grab}
+/* Basi e asini */
+#basi:empty{display:none}
+#basi{position:fixed; inset:0; z-index:25; background:var(--bg); overflow:auto; overscroll-behavior:contain; padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
+#basi .dentro{max-width:520px; margin:0 auto; display:flex; flex-direction:column; gap:10px}
+#basi [data-drag], .fantasma{touch-action:none}
+.monete{display:flex; align-items:center; justify-content:center; gap:4px; min-height:62px}
+.moneta{border-radius:50%; border:2px solid #9a7412; background:radial-gradient(circle at 35% 30%, #ffe9a3, #e3b12f 70%); color:#3d2b00; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; font-weight:800; font-size:11px; padding:0; flex:none; -webkit-user-select:none; user-select:none}
+.moneta.m0{width:60px; height:60px; font-size:13px} .moneta.m1{width:52px; height:52px; font-size:12px} .moneta.m2{width:44px; height:44px}
+.moneta.via{opacity:.18; border-style:dashed}
+.somaro{width:60px; height:60px; border-radius:50%; border:2px solid #6b5a48; background:#efe6da; color:#222; font-size:30px; display:flex; align-items:center; justify-content:center; padding:0; -webkit-user-select:none; user-select:none}
+.somaro.on{box-shadow:0 0 0 4px var(--loss); border-color:var(--loss)}
+.presi{position:absolute; left:50%; top:-15px; transform:translateX(-50%); display:flex; gap:1px}
+.presi .moneta{width:29px; height:29px; font-size:11px; border-width:1.5px}
+.presi .somaro{width:29px; height:29px; font-size:16px; border-width:1.5px}
+.fantasma{position:fixed; z-index:90; transform:translate(-50%,-50%) scale(1.15); pointer-events:none; filter:drop-shadow(0 6px 8px rgba(0,0,0,.4))}
+.fantasma.sedia{width:72px}
+.sedia.sotto, .posto.sotto .sedia{box-shadow:0 0 0 4px var(--accent)}
+.tb{width:100%; border-collapse:collapse; font-size:14px}
+.tb th,.tb td{padding:7px 3px; text-align:right; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums}
+.tb th{font-size:12px; color:var(--muted)}
+.tb th:first-child,.tb td:first-child{text-align:left; overflow-wrap:anywhere}
+.tb td:last-child{font-weight:800}
 </style>
 </head>
 <body>
 <main id="app" aria-live="polite"></main>
 <nav aria-label="Sezioni"><div class="in" id="tabs"></div></nav>
+<div id="basi"></div>
 <div id="chk"></div>
 <div id="toast" class="toast" hidden></div>
 
@@ -2730,8 +2764,15 @@ function migra(o){ // salvataggi vecchi: un importo per ogni accusa, un solo int
 }
 function blankState(){
   const players = ["Marilise","Cesare","Mauro","Anna Iole","Giulia","Valeria","Stefano","Silvio","Luigi","Claudia"].map((n,i)=>({id:"g"+(i+1), name:n, ci:i}));
-  return { players, presets:DEFAULT_PRESETS.map(p=>({...p})), base:10, custom:{}, basi:[50,30,20], asino:30, on:{pxar:false, pxpa:false}, accuse:{}, paid:{}, history:[], method:"net", tab:"mano", extraAdded:true };
+  return { players:daStefano(players), posti:1, presa:nuovaPresa(), presets:DEFAULT_PRESETS.map(p=>({...p})), base:10, custom:{}, basi:[50,30,20], asino:30, on:{pxar:false, pxpa:false}, accuse:{}, paid:{}, history:[], method:"net", tab:"mano", extraAdded:true };
 }
+// I posti a tavola sono l'ordine dei giocatori: il primo sta in basso, poi in senso antiorario.
+function daStefano(l){ const i = l.findIndex(p=>normName(p.name)==="stefano"); return i>0 ? l.slice(i).concat(l.slice(0,i)) : l; }
+const nuovaPresa = () => ({basi:[null,null,null], asini:[]});
+// Basi e asini della mano in corso (si pagano in monete: non entrano in "Chi paga chi").
+const presa = () => S.presa || (S.presa = nuovaPresa());
+const presaSegnata = () => presa().basi.some(Boolean) || presa().asini.length>0;
+function togliDallaPresa(pid){ const x = presa(); x.basi = x.basi.map(v=>v===pid ? null : v); x.asini = x.asini.filter(v=>v!==pid); }
 // Il vecchio esempio con accuse finte, se ancora salvato, viene scartato.
 // Nomi, combinazioni e "da sola" vengono dal libretto; dal telefono si leggono solo gli importi.
 function fisse(o){
@@ -2748,6 +2789,7 @@ if(!OSPITE) S = load();
 const untouched = S && !S.history.length && !Object.values(S.accuse).some(a=>a.length) && S.players.map(p=>p.name).join()==="Luigi,Gilda,Filippo,Mauro,Marilise,Giulia,Valeria";
 const untouched7 = S && !S.history.length && !Object.values(S.accuse).some(a=>a.length) && S.players.map(p=>p.name).join()==="Marilise,Cesare,Mauro,Anna Iole,Giulia,Valeria,Stefano";
 if(!OSPITE && (!S || S.sample || untouched || untouched7)) S = blankState();
+if(!OSPITE && !S.posti){ S.players = daStefano(S.players); S.posti = 1; }
 let impSel = "giocatori"; // sezione aperta in Impostazioni
 function load(){ try{ const r = localStorage.getItem(KEY); if(!r) return null; const o = JSON.parse(r); if(!o.extraAdded){ DEFAULT_PRESETS.filter(d=>d.extra && !o.presets.some(p=>p.id===d.id)).forEach(d=>o.presets.push({...d})); o.extraAdded = true; } o.presets.forEach(p=>{ p.once = true; if(typeof p.solo!=="boolean") p.solo = ["pte","psc","pna","psr"].includes(p.id); }); o.players.forEach((p,i)=>{ if(typeof p.ci!=="number") p.ci = i; }); return fisse(o); }catch(e){ try{ const r = localStorage.getItem(KEY); if(r) localStorage.setItem(KEY+"-copia", r); }catch(e2){} return null; } } // illeggibile: se ne tiene una copia
 let ultimo = null, letto = null, memoriaKo = false; // ultimo = testo salvato o letto da questa pagina
@@ -2911,6 +2953,7 @@ function applicaTavolo(o, cfg){
     const q = vecchi.find(v=>v.name===p.name) || vecchi.find(v=>v.ci===p.ci && !t.players.some(n=>n.name===v.name));
     if(q && accuse[q.id]) o.accuse[p.id] = accuse[q.id].filter(e=>!EXTRA.includes(e.presetId) || t.on[e.presetId]);
   }
+  o.presa = nuovaPresa();
   Object.assign(o, {base:t.base, custom:t.custom, basi:t.basi, asino:t.asino, on:t.on, players:t.players, paid:{}});
   ricalcola(o);
   return true;
@@ -3141,7 +3184,7 @@ function renderTabs(){
 const euro2 = c => (c/100).toFixed(2).replace(".",",");
 function renderPoste(){
   const campo = (id,nome,c) => `<label class="valore"><span><b>${nome}</b></span><span class="importo"><input class="field val num" value="${euro2(c)}" inputmode="decimal" data-act="posta" data-id="${id}" aria-label="${nome} in euro"> €</span></label>`;
-  return `<section class="card"><h2>Poste e asino</h2><p class="small muted">Compaiono nella guida. I conti dell'app riguardano solo le accuse.</p>
+  return `<section class="card"><h2>Poste e asino</h2><p class="small muted">Servono per Basi e asini, per la classifica e per la guida. "Chi paga chi" riguarda solo le accuse.</p>
     ${campo(0,"Prima posta",S.basi[0])}${campo(1,"Seconda posta",S.basi[1])}${campo(2,"Terza posta",S.basi[2])}${campo("asino","Asino",S.asino)}</section>`;
 }
 // Ospite: valori in sola lettura.
@@ -3182,11 +3225,105 @@ function blockReason(pid, pr){
   if(mine.length>=3) return "Al massimo 3 accuse a testa";
   return "";
 }
+/* ---------- Tavolo in cerchio ---------- */
+// Posti equidistanti lungo un'ellisse, il primo in basso, poi in senso antiorario.
+function postiTavolo(n, H){
+  const W = Math.min(window.innerWidth-62, 460), rx = (W-72)/2, ry = (H-56)/2, N = 720, lun = [0];
+  const ang = i => Math.PI/2 - 2*Math.PI*i/N;
+  for(let i=1;i<=N;i++) lun.push(lun[i-1] + Math.hypot(rx*(Math.cos(ang(i))-Math.cos(ang(i-1))), ry*(Math.sin(ang(i))-Math.sin(ang(i-1)))));
+  let j = 0;
+  return Array.from({length:n}, (_,k)=>{ while(lun[j]<lun[N]*k/n-1e-6) j++;
+    return {x:(1+Math.cos(ang(j)))/2, y:(1+Math.sin(ang(j)))/2}; });
+}
+function tavolo(H, sedia, centro){
+  const pos = postiTavolo(S.players.length, H);
+  return `<div class="tavolo ${S.players.length>11?"fitto":""}" style="height:${H}px">${S.players.map((p,i)=>`<div class="posto" data-seat="${p.id}" style="left:calc(36px + (100% - 72px) * ${pos[i].x.toFixed(4)});top:${(28+(H-56)*pos[i].y).toFixed(1)}px">${sedia(p)}</div>`).join("")}<div class="centro">${centro||""}</div></div>`;
+}
+const altezzaTavolo = () => Math.max(360, S.players.length*40);
+const corto = v => (v/100).toFixed(2).replace(".",",");
+const moneta = (k, extra="") => `<button class="moneta m${k}" data-act="b-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Base ${k+1}, ${eur(S.basi[k])}" ${extra}><span>${k+1}ª</span><span class="num">${corto(S.basi[k])}</span></button>`;
+let basiAperto = false, asinoInMano = false;
+function renderBasi(){
+  const el = document.getElementById("basi");
+  if(!basiAperto){ el.innerHTML = ""; return; }
+  const x = presa(), H = Math.max(360, S.players.length*40, Math.min(window.innerHeight-190, 560));
+  const sedia = p => { const mie = [0,1,2].filter(k=>x.basi[k]===p.id), asino = x.asini.includes(p.id);
+    return `<button class="sedia ${mie.length||asino?"has":""}" style="--pc:${col(p)}" data-act="b-posto" data-pid="${p.id}"><span class="dot"></span><span>${esc(p.name)}</span></button>
+      <span class="presi">${mie.map(k=>`<button class="moneta" data-act="b-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la base ${k+1} a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<button class="somaro" data-act="b-togliasino" data-pid="${p.id}" aria-label="Togli l'asino a ${esc(p.name)}">🫏</button>`:""}</span>`; };
+  const centro = `<div class="monete">${[0,1,2].map(k=>x.basi[k] ? `<span class="moneta m${k} via" aria-hidden="true">${k+1}ª</span>` : moneta(k)).join("")}</div>
+    <button class="somaro ${asinoInMano?"on":""}" data-act="b-asino" data-drag="asino:" aria-pressed="${asinoInMano}" aria-label="Asino">🫏</button>
+    <span class="small muted">${asinoInMano ? "Tocca chi va asino, poi di nuovo il ciuccio" : "Trascina, o tocca i nomi in ordine di presa"}</span>`;
+  el.innerHTML = `<div class="dentro" role="dialog" aria-modal="true" aria-label="Basi e asini">
+    <div class="riga"><h2>Basi e asini</h2><button class="btn primary" data-act="b-fatto">✓ Fatto</button></div>
+    ${tavolo(H, sedia, centro)}
+    <p class="small muted">Si pagano subito in monete. Tocca una moneta o un ciuccio per toglierlo.</p>
+    ${x.asini.length && !x.basi[2] ? `<div class="banner">Manca la 3ª base: è chi la vince a incassare gli asini.</div>` : ""}
+    <button class="btn" data-act="b-azzera" ${presaSegnata()?"":"disabled"}>Ricomincia</button></div>`;
+}
+function daiBase(k, pid){ const x = presa(); x.basi[k] = pid; x.asini = x.asini.filter(v=>v!==pid); }
+function daiAsino(pid){
+  const x = presa();
+  if(x.basi.includes(pid)){ toast(pname(pid)+" ha preso una base: non va asino"); return; }
+  if(!x.asini.includes(pid)) x.asini.push(pid);
+}
+function aggiornaBasi(){ touch(); save(); renderBasi(); }
+function riassuntoPresa(){
+  const x = presa(), pezzi = [0,1,2].filter(k=>x.basi[k]).map(k=>(k+1)+"ª "+esc(pname(x.basi[k])));
+  if(x.asini.length) pezzi.push("🫏 "+x.asini.map(id=>esc(pname(id))).join(", "));
+  return pezzi.join(" · ");
+}
+function scambiaPosti(a, b){
+  const i = S.players.findIndex(p=>p.id===a), j = S.players.findIndex(p=>p.id===b);
+  if(i<0 || j<0 || i===j) return;
+  [S.players[i], S.players[j]] = [S.players[j], S.players[i]];
+}
+let postoScelto = null;
+function renderPosti(){
+  return `<section class="card sposta"><h2>Posti a tavola</h2><p class="small muted">Trascina un nome sopra un altro per scambiarli (o toccali uno dopo l'altro). Chi è in basso sei tu.</p>
+    ${tavolo(altezzaTavolo(), p=>`<button class="sedia ${postoScelto===p.id?"cur":""}" style="--pc:${col(p)}" data-act="posto" data-pid="${p.id}" data-drag="sedia:${p.id}"><span class="dot"></span><span>${esc(p.name)}</span></button>`)}</section>`;
+}
+/* ---------- Trascinamento (dito o mouse) ---------- */
+let trascina = null;
+function sottoIlDito(ev){ const e = document.elementFromPoint(ev.clientX, ev.clientY); return e && e.closest("[data-seat]"); }
+function fineTrascina(){ if(!trascina) return; if(trascina.ombra) trascina.ombra.remove(); document.querySelectorAll(".posto.sotto").forEach(e=>e.classList.remove("sotto")); trascina = null; }
+document.addEventListener("pointerdown", ev=>{
+  fineTrascina();
+  const el = ev.target.closest && ev.target.closest("[data-drag]"); if(!el) return;
+  const [tipo, id] = el.dataset.drag.split(":");
+  trascina = {tipo, id, el, x:ev.clientX, y:ev.clientY, ombra:null};
+});
+document.addEventListener("pointermove", ev=>{
+  if(!trascina) return;
+  if(!trascina.ombra){
+    if(Math.hypot(ev.clientX-trascina.x, ev.clientY-trascina.y)<8) return;
+    const o = trascina.el.cloneNode(true); o.classList.add("fantasma"); o.removeAttribute("data-act"); o.removeAttribute("data-drag"); o.style.cssText = trascina.el.style.cssText;
+    document.body.appendChild(o); trascina.ombra = o;
+  }
+  ev.preventDefault();
+  trascina.ombra.style.left = ev.clientX+"px"; trascina.ombra.style.top = ev.clientY+"px";
+  const s = sottoIlDito(ev);
+  document.querySelectorAll(".posto.sotto").forEach(e=>{ if(e!==s) e.classList.remove("sotto"); });
+  if(s) s.classList.add("sotto");
+}, {passive:false});
+document.addEventListener("pointerup", ev=>{
+  if(!trascina) return;
+  const t = trascina, mosso = !!t.ombra, s = mosso ? sottoIlDito(ev) : null; fineTrascina();
+  if(!mosso) return;
+  lpFired = true; // il "click" che segue il trascinamento non conta
+  setTimeout(()=>{ lpFired = false; }, 50);
+  const pid = s && s.dataset.seat;
+  if(t.tipo==="sedia"){ if(pid){ scambiaPosti(t.id, pid); postoScelto = null; render(); } return; }
+  if(t.tipo==="moneta"){ if(pid) daiBase(+t.id, pid); else presa().basi[+t.id] = null; }
+  else if(pid) daiAsino(pid);
+  aggiornaBasi();
+});
+document.addEventListener("pointercancel", fineTrascina);
+
 function renderAsk(){
   const sel = S.players.find(p=>p.id===selP);
   let h = `<section class="card ask"><h2>Chi ha accusato?</h2>
-    <div class="chips tight">${byName(S.players).map(p=>{ const acc = S.accuse[p.id]||[];
-      return `<button class="pchip ${acc.length?"has":""} ${selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-act="selp" data-pid="${p.id}" aria-expanded="${selP===p.id}"><span class="dot"></span><span class="pn">${esc(p.name)}</span>${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>`; }).join("")}</div>`;
+    ${tavolo(altezzaTavolo(), p=>{ const acc = S.accuse[p.id]||[];
+      return `<button class="sedia ${acc.length?"has":""} ${selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-act="selp" data-pid="${p.id}" aria-expanded="${selP===p.id}"><span class="dot"></span><span>${esc(p.name)}</span>${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>`; }, `<span class="small muted">Tocca chi ha accusato</span>`)}`;
   if(sel) h += `<div class="editor" style="--pc:${col(sel)}"><p class="small"><b>${esc(sel.name)}</b>: tocca un'accusa per metterla o toglierla</p>
     ${[false,true].map(x=>{ const list = attive().filter(pr=>!!pr.extra===x); return !list.length ? "" : (x?`<p class="small muted">Accuse extra</p>`:"") + `<div class="agrid">${list.map(pr=>{ const o = ownerOf(pr.id), on = o===sel.id, why = on ? "" : blockReason(sel.id, pr);
       return `<button class="abtn ${on?"on":""} ${why?"no":""} ${o&&!on?"other":""}" id="acc-${pr.id}" data-act="acc" data-id="${pr.id}" aria-pressed="${on}" ${why?`aria-disabled="true"`:""}><b>${esc(pr.label)}</b><span class="num">${on?"✓ ":""}${o&&!on ? "di "+esc(pname(o)) : eur(pr.cents)}</span></button>`; }).join("")}</div>`; }).join("")}
@@ -3202,11 +3339,12 @@ function renderMano(){
   if(!OSPITE && mandaKo) h += `<div class="banner">Gli ospiti non vedono ancora l'ultima classifica: manca il collegamento. Riprovo da sola.</div>`;
   if(!OSPITE && serate().some(x=>!x.salvata)) h += `<div class="banner">C'è una serata chiusa da salvare: vai in <b>Classifica</b>.</div>`;
   if(OSPITE && S.canale) h += `<section class="card" id="live" aria-live="polite">${renderLive()}</section>`;
+  if(!OSPITE) h += `<button class="btn" data-act="b-apri" aria-haspopup="dialog">🪙 Basi e asini${presaSegnata() ? " ✓" : ""}</button>${presaSegnata() ? `<p class="small muted">${riassuntoPresa()}</p>` : ""}`;
   h += renderAsk();
   h += `<section class="card"><h2>Chi paga chi</h2>${payGraph(tr.list, c.A)}
     ${tr.exact ? "" : `<p class="small muted">Con più di 16 giocatori i pagamenti potrebbero non essere il minimo possibile.</p>`}</section>`;
   h += `<div class="btn-row">
-    ${OSPITE ? "" : `<button class="btn primary" data-act="close" ${c.A===0?"disabled":""}>Chiudi mano</button>`}
+    ${OSPITE ? "" : `<button class="btn primary" id="closebtn" data-act="close" ${c.A===0 && !presaSegnata()?"disabled":""}>Chiudi mano</button>`}
     <button class="btn" data-act="clear" ${c.A===0?"disabled":""}>${OSPITE ? "Azzera per la prossima mano" : "Azzera accuse"}</button>
   </div>`;
   if(S.history.length) h += `<div class="btn-row"><button class="btn" data-act="undo" id="undobtn">↩︎ Annulla chiusura mano ${S.history.length}</button></div>`;
@@ -3217,6 +3355,7 @@ function renderMano(){
     <p>È come se ognuno riscuotesse la propria accusa da tutti, se stesso compreso (n · a<sub>i</sub>), e pagasse a tutti le rispettive accuse, se stesso compreso (A). Per questo la formula non dipende da come sono combinate le accuse.</p>
     <p>Chi non accusa paga A. Chi accusa può pagare lo stesso, se le sue accuse valgono meno di A/n.</p>
     <p>I pagamenti del grafo sono il minor numero possibile (calcolo esatto fino a 16 giocatori).</p>
+    <p><b>Basi e asini</b> si pagano in monete e non sono nel grafo. In classifica le basi segnate in ogni mano si dividono in parti uguali fra i giocatori (esatto a giri completi); ogni asino paga chi ha preso la 3ª base.</p>
   </div></details></section>`;
   return h;
 }
@@ -3337,10 +3476,19 @@ function payGraph(list, A){
 
 /* ---------- Statistiche ---------- */
 let statSel = "all", expFmt = "freq";
+// Quanto vale una mano per ciascuno: accuse, basi (vinte meno la parte uguale di quelle segnate) e asini.
+function contributi(r){
+  const messe = r.players.reduce((t,p)=>t+(p.b||0),0)/r.players.length;
+  const out = {}; r.players.forEach(p=>{ const b = (p.b||0)-messe, a = p.an||0; out[p.id] = {acc:p.nu, basi:b, asini:a, tot:p.nu+b+a}; });
+  return out;
+}
+const conPresa = H => H.some(r=>(r.basi||[]).some(Boolean) || (r.asini||[]).length);
 function totals(H=S.history){
-  const tot = {};
-  for(const r of H) for(const p of r.players){ tot[p.id] = tot[p.id] || {name:p.name, sum:0, active:false, ci:p.ci}; tot[p.id].name = p.name; tot[p.id].sum += p.nu; if(p.ci!==undefined) tot[p.id].ci = p.ci; }
-  for(const p of S.players){ tot[p.id] = tot[p.id] || {name:p.name, sum:0}; tot[p.id].name = p.name; tot[p.id].active = true; tot[p.id].ci = p.ci; }
+  const tot = {}, voce = (id,nome) => tot[id] || (tot[id] = {name:nome, sum:0, acc:0, basi:0, asini:0, nAsino:0, nBasi:0, active:false});
+  for(const r of H){ const v = contributi(r); for(const p of r.players){ const o = voce(p.id,p.name); o.name = p.name; if(p.ci!==undefined) o.ci = p.ci;
+    o.acc += v[p.id].acc; o.basi += v[p.id].basi; o.asini += v[p.id].asini; o.nAsino += p.as||0; o.nBasi += (p.nb||[]).length; } }
+  for(const p of S.players){ const o = voce(p.id,p.name); o.name = p.name; o.active = true; o.ci = p.ci; }
+  for(const o of Object.values(tot)){ o.basi = Math.round(o.basi); o.sum = o.acc+o.basi+o.asini; }
   return tot;
 }
 const hasAcc = r => r.players.some(p=>Array.isArray(p.acc));
@@ -3351,13 +3499,13 @@ function freq(filterId){
   const nascoste = new Set(S.presets.filter(p=>!visibile(p)).map(p=>p.label));
   let hands = 0, withAcc = 0, accTot = 0, best = null, worst = null, sumNu = 0, richest = 0;
   for(const r of rounds){
-    let played = false, any = false;
+    let played = false, any = false; const v = contributi(r);
     for(const p of r.players){
       if(filterId && p.id!==filterId) continue;
       played = true;
       const acc = (p.acc||[]).filter(l=>!nascoste.has(l)); if(acc.length) any = true;
       for(const l of acc){ counts.set(l,(counts.get(l)||0)+1); accTot++; }
-      if(filterId){ sumNu += p.nu; best = best===null ? p.nu : Math.max(best,p.nu); worst = worst===null ? p.nu : Math.min(worst,p.nu); }
+      if(filterId){ const t = v[p.id].tot; sumNu += t; best = best===null ? t : Math.max(best,t); worst = worst===null ? t : Math.min(worst,t); }
     }
     if(played){ hands++; if(any) withAcc++; }
     if(!filterId) richest = Math.max(richest, r.A);
@@ -3367,7 +3515,7 @@ function freq(filterId){
 function cumSeries(tot){
   const ids = Object.keys(tot), R = S.history.length, out = {};
   ids.forEach(id=>{ out[id] = [0]; });
-  for(const r of S.history){ const nu = {}; r.players.forEach(p=>{ nu[p.id] = p.nu; }); ids.forEach(id=>{ const arr = out[id]; arr.push(arr[arr.length-1] + (nu[id]||0)); }); }
+  for(const r of S.history){ const v = contributi(r); ids.forEach(id=>{ const arr = out[id]; arr.push(arr[arr.length-1] + (v[id] ? v[id].tot : 0)); }); }
   return {series:ids.map(id=>({id,name:tot[id].name,ci:tot[id].ci,vals:out[id]})), R};
 }
 function chartSVG(series, R){
@@ -3392,8 +3540,8 @@ function exportText(fmt, tot){
   const rounds = S.history;
   if(fmt==="json") return JSON.stringify({app:"Asinuccio", importi:"centesimi di euro", mani:rounds}, null, 1);
   if(fmt==="mani"){
-    const rows = [["mano","ora","giocatore","saldo_cent","valore_accuse_cent","accuse"]];
-    rounds.forEach((r,i)=>r.players.forEach(p=>rows.push([i+1, r.time, cell(p.name), p.nu, p.a===undefined?"":p.a, Array.isArray(p.acc)?p.acc.map(cell).join("+"):""])));
+    const rows = [["mano","ora","giocatore","saldo_cent","valore_accuse_cent","accuse","basi_vinte","incasso_basi_cent","asino","saldo_asini_cent","totale_cent"]];
+    rounds.forEach((r,i)=>{ const v = contributi(r); r.players.forEach(p=>rows.push([i+1, r.time, cell(p.name), p.nu, p.a===undefined?"":p.a, Array.isArray(p.acc)?p.acc.map(cell).join("+"):"", (p.nb||[]).join("+"), p.b||0, p.as||0, p.an||0, Math.round(v[p.id].tot)])); });
     return rows.map(r=>r.join("\t")).join("\n");
   }
   if(fmt==="matrice"){
@@ -3415,8 +3563,8 @@ function astroDati(H){
   const st = {};
   let colpo = null;
   H.forEach((r,i)=>r.players.forEach(p=>{
-    const x = st[p.id] || (st[p.id] = {id:p.id, mani:0, con:0, paga:0, cum:0, min:0, max:0, rimonta:0, botta:0, digiuno:0, secco:0, quali:{}});
-    x.mani++; x.cum += p.nu; x.min = Math.min(x.min,x.cum); x.max = Math.max(x.max,x.cum); x.rimonta = Math.max(x.rimonta, x.cum-x.min);
+    const x = st[p.id] || (st[p.id] = {id:p.id, asino:0, mani:0, con:0, paga:0, cum:0, min:0, max:0, rimonta:0, botta:0, digiuno:0, secco:0, quali:{}});
+    x.mani++; x.asino += p.as||0; x.cum += Math.round(contributi(r)[p.id].tot); x.min = Math.min(x.min,x.cum); x.max = Math.max(x.max,x.cum); x.rimonta = Math.max(x.rimonta, x.cum-x.min);
     if(p.nu<0) x.paga++;
     const acc = (p.acc||[]).filter(l=>!nascoste.has(l)); if(acc.length){ x.con++; x.secco = 0; } else x.digiuno = Math.max(x.digiuno, ++x.secco);
     x.botta = Math.min(x.botta, p.nu);
@@ -3469,6 +3617,8 @@ function astroPremi(d, k){
     [x=>x.digiuno, x=>x.con>0 && x.digiuno>=3, ["🏜️ La traversata","⏳ La lunga attesa","🥖 Il digiuno"], x=>x.digiuno+" mani di fila a secco"],
     [x=>top(x)[1], x=>top(x)[1]>=2, ["🔁 Il disco rotto","💘 L'affezionato","📌 La fissazione"], x=>top(x)[0]+" per "+top(x)[1]+" volte"],
   ];
+  const somaro = best(x=>x.asino, x=>x.asino>=1); // il premio degli asini c'è sempre, se qualcuno ci è andato
+  if(somaro){ usati.add(somaro.id); out.push({nome:gira(["🫏 L'asino d'oro","🫏 Re degli asini","🫏 Orecchie lunghe"],k), chi:somaro.name, testo:"asino "+somaro.asino+(somaro.asino===1?" volta":" volte")}); }
   for(let i=0;i<PREMI.length && out.length<3;i++){
     const [f, ok, nomi, testo] = gira(PREMI, k*3, i), x = best(f, ok);
     if(x){ usati.add(x.id); out.push({nome:gira(nomi,k), chi:x.name, testo:testo(x)}); }
@@ -3548,7 +3698,7 @@ async function astroDisegna(x){
     y += 170;
   }
   txt("Oroscopo per "+l.name+": "+gira(OROSCOPO,k), W/2, H-72, 27, {a:"center", i:true, f:SERIF});
-  txt("Contano solo le accuse: basi e asini esclusi.", W/2, H-28, 22, {a:"center", i:true, c:"#6d6250"});
+  txt(conPresa(x ? x.mani : S.history) ? "I saldi contano accuse, basi e asini." : "Contano solo le accuse: basi e asini esclusi.", W/2, H-28, 22, {a:"center", i:true, c:"#6d6250"});
   return cv;
 }
 let astroFile = null;
@@ -3607,18 +3757,19 @@ const nomeFile = x => { const d = new Date(x.id); return "Asinuccio "+giorno(d)+
 function datiSerata(x){
   const tot = totals(x.mani);
   const ids = new Set(x.mani.flatMap(r=>r.players.map(p=>p.id)));
-  return JSON.stringify({app:"Asinuccio", formato:1, serata:x.id, importi:"centesimi di euro",
+  return JSON.stringify({app:"Asinuccio", formato:2, serata:x.id, importi:"centesimi di euro",
     valori:x.valori,
-    classifica:Object.entries(tot).filter(([id])=>ids.has(id)).map(([id,o])=>({giocatore:o.name, saldo_cent:o.sum})).sort((a,b)=>b.saldo_cent-a.saldo_cent),
+    classifica:Object.entries(tot).filter(([id])=>ids.has(id)).map(([id,o])=>({giocatore:o.name, saldo_cent:o.sum, accuse_cent:o.acc, basi_cent:o.basi, asini_cent:o.asini, volte_asino:o.nAsino, basi_vinte:o.nBasi})).sort((a,b)=>b.saldo_cent-a.saldo_cent),
     mani:x.mani.map((r,i)=>({mano:i+1, data:r.data||"", ora:r.time, totale_accuse_cent:r.A, valori:r.val||null,
-      giocatori:r.players.map(p=>({giocatore:p.name, accuse:p.acc||[], valore_accuse_cent:p.a, saldo_cent:p.nu}))}))
+      basi:(r.basi||[]).map(id=>(r.players.find(p=>p.id===id)||{}).name||null), asini:(r.asini||[]).map(id=>(r.players.find(p=>p.id===id)||{}).name),
+      giocatori:r.players.map(p=>({giocatore:p.name, accuse:p.acc||[], valore_accuse_cent:p.a, saldo_cent:p.nu, incasso_basi_cent:p.b||0, asino:!!p.as, saldo_asini_cent:p.an||0}))}))
   }, null, 1);
 }
 function chiudiSerata(){
   if(!S.history.length) return;
   const x = {id:new Date().toISOString(), mani:S.history, salvata:false,
     valori:{base:S.base, custom:{...S.custom}, extra:{...S.on}, basi:[...S.basi], asino:S.asino}};
-  serate().push(x); S.history = []; S.accuse = {}; S.paid = {}; selP = null; render();
+  serate().push(x); S.history = []; S.accuse = {}; S.presa = nuovaPresa(); S.paid = {}; selP = null; render();
   astroApri(x);
 }
 function riapriSerata(){
@@ -3643,6 +3794,9 @@ function renderClassifica(){
     <div class="bars">${barre(rows)}</div>
     ${S.history.length===0 ? `<p class="muted small">Ancora nessuna mano salvata. Chiudi una mano dalla scheda Mano per vedere saldi e statistiche accumularsi.</p>`:""}
   </section>`;
+  if(conPresa(S.history)) h += `<section class="card"><h2>Da dove arrivano</h2><table class="tb"><thead><tr><th>Giocatore</th><th>Accuse</th><th>Basi</th><th>Asini</th><th>Totale</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${esc(r.name)}${r.nAsino?`<br><span class="small muted">🫏 × ${r.nAsino}</span>`:""}</td><td>${corto(r.acc)}</td><td>${corto(r.basi)}</td><td>${corto(r.asini)}</td><td class="${r.sum<0?"loss-t":r.sum>0?"gain-t":""}">${corto(r.sum)}</td></tr>`).join("")}</tbody></table>
+    <p class="small muted">In euro. Le basi sono quelle vinte meno la parte messa da ciascuno (in parti uguali).</p></section>`;
   if(!S.history.length) return h + sezioneSerate();
   h += `<div class="btn-row azioni"><button class="btn" data-act="astro-open">🌟 Anteprima Astro</button><button class="btn primary" data-act="chiudi-serata" id="seratabtn">🌙 Chiudi serata</button></div>`;
 
@@ -3670,7 +3824,7 @@ function renderClassifica(){
     const top = entries.slice().sort((x,y)=>y[1]-x[1])[0];
     const pc = n => f.hands ? Math.round(n/f.hands*100)+"%" : "–";
     const tiles = statSel==="all" ? [
-      ["Mani con accuse", f.nRounds],
+      ["Mani con accuse", S.history.filter(r=>r.A>0).length],
       ["Accuse per mano", (f.accTot/f.nRounds).toFixed(1).replace(".",",")],
       ["Più frequente", top && top[1]>0 ? `${esc(top[0])} (${top[1]})` : "–"],
       ["Mano più ricca", eur(f.richest)]
@@ -3712,7 +3866,8 @@ function renderClassifica(){
   h += `<section class="card"><h2>Mani giocate</h2><div class="rounds">
     ${S.history.slice().reverse().map((r,k)=>{ const idx = S.history.length-k;
       return `<div class="round"><div class="li" style="border:0;padding:0"><b>Mano ${idx}</b><span class="small muted num">${esc(r.time)} · accuse ${eur(r.A)}</span></div>
-      <div class="mini">${r.players.filter(p=>p.nu!==0).map(p=>`<span class="${p.nu>0?"g":"l"} num">${esc(p.name)} ${eur(p.nu,true)}</span>`).join("")}</div></div>`; }).join("")}
+      <div class="mini">${r.players.filter(p=>p.nu!==0).map(p=>`<span class="${p.nu>0?"g":"l"} num">${esc(p.name)} ${eur(p.nu,true)}</span>`).join("")}</div>
+      ${conPresa([r]) ? `<p class="small muted">${(r.basi||[]).map((id,i)=>{ const p = r.players.find(q=>q.id===id); return p ? (i+1)+"ª "+esc(p.name) : ""; }).filter(Boolean).concat((r.asini||[]).length ? ["🫏 "+r.players.filter(p=>p.as).map(p=>esc(p.name)).join(", ")] : []).join(" · ")}</p>` : ""}</div>`; }).join("")}
     </div>
     <div class="btn-row"><button class="btn danger" data-act="wipehist" id="wipehist">Cancella classifica</button></div></section>`;
 
@@ -3721,7 +3876,7 @@ function renderClassifica(){
   const F = [["freq","Frequenze"],["matrice","Matrice"],["mani","Mani"],["json","Dati completi"]];
   h += `<section class="card"><h2>Esporta</h2>
     <div class="chips tight" role="group" aria-label="Formato">${F.map(([k,l])=>`<button class="chip sm ${expFmt===k?"have":""}" data-act="expfmt" data-f="${k}" aria-pressed="${expFmt===k}">${l}</button>`).join("")}</div>
-    <p class="small muted">${expFmt==="freq"?"Una riga per accusa e per giocatore (più il totale): accusa, giocatore, volte, mani.":expFmt==="matrice"?"La matrice giocatori × accuse: quante volte ciascuno ha fatto ciascuna accusa.":expFmt==="mani"?"Una riga per mano e per giocatore: saldo e valore delle accuse in centesimi, accuse separate da +.":"Tutte le mani in JSON, importi in centesimi."} Le colonne sono separate da tabulazione: incolla in Excel o Fogli Google e si dividono da sole.</p>
+    <p class="small muted">${expFmt==="freq"?"Una riga per accusa e per giocatore (più il totale): accusa, giocatore, volte, mani.":expFmt==="matrice"?"La matrice giocatori × accuse: quante volte ciascuno ha fatto ciascuna accusa.":expFmt==="mani"?"Una riga per mano e per giocatore: accuse, basi, asini e totale, in centesimi.":"Tutte le mani in JSON, importi in centesimi."} Le colonne sono separate da tabulazione: incolla in Excel o Fogli Google e si dividono da sole.</p>
     <textarea class="exp" id="exp" readonly rows="6" aria-label="Testo da esportare">${esc(txt)}</textarea>
     <button class="btn primary" data-act="copy">Copia negli appunti</button></section>`;
   h += sezioneSerate();
@@ -3733,6 +3888,7 @@ function renderImpostazioni(){
   const sez = (k,l) => `<button class="btn ${impSel===k?"primary":""}" data-act="impsel" data-s="${k}" aria-pressed="${impSel===k}">${l}</button>`;
   let h = `<div class="top"><h1>Impostazioni</h1></div>${avvisi()}<div class="btn-row">${sez("giocatori","Giocatori")}${sez("accuse","Valori")}</div>`;
   if(impSel==="accuse") return h + renderValori();
+  h += renderPosti();
   h += `<section class="card"><h2>Giocatori</h2>
     ${S.players.map(p=>`<div class="edit-row" style="--pc:${col(p)}"><button class="dotbtn" data-act="color" data-pid="${p.id}" aria-label="Cambia colore di ${esc(p.name)}"><span class="dot"></span></button><input class="field" value="${esc(p.name)}" data-act="rename" data-pid="${p.id}" aria-label="Nome giocatore" maxlength="24"><button class="icon-btn" data-act="delp" data-pid="${p.id}" aria-label="Rimuovi ${esc(p.name)}" ${S.players.length<=2?"disabled":""}>×</button></div>`).join("")}
     <button class="btn" data-act="addplayer">Aggiungi giocatore</button>
@@ -3924,6 +4080,7 @@ function riapriMano(){
     S.out = tutti.filter(p=>!ids.has(p.id)).map(p=>({id:p.id, name:p.name, ci:p.ci}));
   }
   S.accuse = {}; S.paid = {}; selP = null; S.sample = false;
+  S.presa = {basi:(r.basi||[null,null,null]).slice(), asini:(r.asini||[]).slice()};
   for(const p of r.players){ const l = (p.acc||[]).map(lab=>attive().find(q=>q.label===lab)).filter(Boolean);
     if(l.length) S.accuse[p.id] = l.map(q=>({presetId:q.id, label:q.label, cents:q.cents})); }
   S.tab = "mano"; render();
@@ -3973,7 +4130,19 @@ document.addEventListener("click", ev=>{
   if(a==="impsel"){ impSel = el.dataset.s; render(); return; }
   if(a==="tab"){ S.tab = el.dataset.tab; window.scrollTo(0,0); render(); return; }
   if(a==="guidesel"){ guideSel = el.dataset.g; window.scrollTo(0,0); render(); window.scrollTo(0,0); return; }
-  if(a==="selp"){ selP = selP===pid ? null : pid; render(); const b = document.getElementById("sel-"+pid); if(b) b.focus({preventScroll:true}); return; }
+  if(a==="selp"){ selP = selP===pid ? null : pid; render(); const b = document.getElementById("sel-"+pid); if(b) b.focus({preventScroll:true});
+    const ed = selP && document.querySelector(".editor"); if(ed) ed.scrollIntoView({block:"nearest"}); return; }
+  if(a==="posto"){ if(postoScelto && postoScelto!==pid){ scambiaPosti(postoScelto, pid); postoScelto = null; } else postoScelto = postoScelto===pid ? null : pid; render(); return; }
+  if(a==="b-apri"){ basiAperto = true; asinoInMano = false; selP = null; renderBasi(); return; }
+  if(a==="b-fatto"){ basiAperto = false; renderBasi(); render(); return; }
+  if(a==="b-asino"){ asinoInMano = !asinoInMano; renderBasi(); return; }
+  if(a==="b-azzera"){ S.presa = nuovaPresa(); asinoInMano = false; aggiornaBasi(); return; }
+  if(a==="b-togli"){ const k = +el.dataset.k; if(presa().basi[k]){ presa().basi[k] = null; aggiornaBasi(); } else toast("Trascina la moneta su chi ha preso, o tocca il suo nome"); return; }
+  if(a==="b-togliasino"){ presa().asini = presa().asini.filter(v=>v!==pid); aggiornaBasi(); return; }
+  if(a==="b-posto"){ const x = presa();
+    if(asinoInMano){ if(x.asini.includes(pid)) x.asini = x.asini.filter(v=>v!==pid); else daiAsino(pid); }
+    else { const k = x.basi.indexOf(null); if(k<0){ toast("Le tre basi sono già assegnate"); return; } daiBase(k, pid); }
+    aggiornaBasi(); return; }
   if(a==="acc"){ const pr = S.presets.find(x=>x.id===el.dataset.id), p = S.players.find(x=>x.id===selP); if(!pr || !p) return;
     const o = ownerOf(pr.id);
     if(o!==p.id){ const why = blockReason(p.id, pr); if(why){ toast(why); return; } }
@@ -3985,9 +4154,16 @@ document.addEventListener("click", ev=>{
     render(); const g = document.getElementById("pay-"+pid); if(g) g.focus({preventScroll:true});
     toast(was ? pname(pid)+": pagamento annullato" : pname(pid)+" ha saldato"); return; }
   if(a==="clear"){ S.accuse = {}; S.paid = {}; selP = null; S.sample = false; render(); toast("Accuse azzerate"); return; }
-  if(a==="close"){ const c = calc(); if(c.A===0) return; touch();
-    S.history.push({ data:giorno(new Date()), time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), val:{base:S.base, custom:{...S.custom}}, A:c.A, players:S.players.map(p=>({id:p.id,name:p.name,ci:p.ci,nu:c.nu[p.id],a:c.a[p.id],acc:(S.accuse[p.id]||[]).map(e=>e.label)})) });
-    S.accuse = {}; S.paid = {}; selP = null; render(); toast("Mano "+S.history.length+" salvata"); return; }
+  if(a==="close"){ if(calc().A===0 && !presaSegnata()) return;
+    const chiudi = ()=>{ const c = calc(), x = presa(); touch();
+      const terza = x.basi[2];
+      S.history.push({ data:giorno(new Date()), time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), val:{base:S.base, custom:{...S.custom}, basi:[...S.basi], asino:S.asino}, A:c.A, basi:[...x.basi], asini:[...x.asini],
+        players:S.players.map(p=>{ const nb = [0,1,2].filter(k=>x.basi[k]===p.id), as = x.asini.includes(p.id) ? 1 : 0;
+          return {id:p.id,name:p.name,ci:p.ci,nu:c.nu[p.id],a:c.a[p.id],acc:(S.accuse[p.id]||[]).map(e=>e.label), nb:nb.map(k=>k+1), b:nb.reduce((t,k)=>t+S.basi[k],0), as,
+            an:!terza ? 0 : (p.id===terza ? x.asini.length*S.asino : 0) - as*S.asino}; }) });
+      S.accuse = {}; S.presa = nuovaPresa(); S.paid = {}; selP = null; render(); toast("Mano "+S.history.length+" salvata"); };
+    if(presa().basi.every(Boolean)) chiudi(); else confirmTwice("closebtn","Chiudi mano",chiudi);
+    return; }
   if(a==="astro-open"){ astroApri(); return; }
   if(a==="chiudi-serata"){ confirmTwice("seratabtn","🌙 Chiudi serata",chiudiSerata); return; }
   if(a==="riapri-serata"){ confirmTwice("riapribtn","↩︎ Riapri l'ultima serata",riapriSerata); return; }
@@ -3995,14 +4171,14 @@ document.addEventListener("click", ev=>{
   if(a==="astro-close"){ astroChiudi(); return; }
   if(a==="astro-share"){ astroCondividi(); return; }
   if(a==="undo"){ if(!S.history.length) return;
-    if(Object.values(S.accuse).some(x=>x.length)) confirmTwice("undobtn", el.textContent, riapriMano); else riapriMano(); return; }
+    if(Object.values(S.accuse).some(x=>x.length) || presaSegnata()) confirmTwice("undobtn", el.textContent, riapriMano); else riapriMano(); return; }
   if(a==="wipehist"){ confirmTwice("wipehist","Cancella classifica",()=>{ S.history=[]; render(); toast("Classifica cancellata"); }); return; }
   if(a==="color"){ const p = S.players.find(x=>x.id===pid); const used = new Set(S.players.map(x=>x.ci)); let k = p.ci; for(let i=1;i<=NCOL;i++){ const c2 = (p.ci+i)%NCOL; if(!used.has(c2)){ k = c2; break; } } p.ci = k; render(); return; }
   if(a==="back"){ const q = gone().find(p=>p.id===pid); if(!q) return; touch();
     const ci = typeof q.ci==="number" && !S.players.some(p=>p.ci===q.ci) ? q.ci : freeColor();
     S.players.push({id:q.id, name:q.name, ci}); S.out = (S.out||[]).filter(p=>p.id!==pid); render(); toast(q.name+" è di nuovo al tavolo"); return; }
   if(a==="addplayer"){ touch(); S.players.push({id:uid(), name:newName(), ci:freeColor()}); render(); return; }
-  if(a==="delp"){ if(S.players.length<=2) return; touch(); const q = S.players.find(p=>p.id===pid); S.out = (S.out||[]).filter(p=>p.id!==pid).concat({id:q.id, name:q.name, ci:q.ci}); S.players = S.players.filter(p=>p.id!==pid); delete S.accuse[pid]; if(selP===pid) selP = null; render(); return; }
+  if(a==="delp"){ if(S.players.length<=2) return; touch(); const q = S.players.find(p=>p.id===pid); S.out = (S.out||[]).filter(p=>p.id!==pid).concat({id:q.id, name:q.name, ci:q.ci}); S.players = S.players.filter(p=>p.id!==pid); delete S.accuse[pid]; togliDallaPresa(pid); if(selP===pid) selP = null; render(); return; }
   if(a==="expfmt"){ expFmt = el.dataset.f; render(); return; }
   if(a==="copy"){ const ta = document.getElementById("exp"); const t = ta.value;
     (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(()=>toast("Copiato negli appunti"))
@@ -4038,6 +4214,7 @@ document.addEventListener("change", ev=>{
 });
 document.addEventListener("keydown", ev=>{
   if((ev.key==="Enter" || ev.key===" ") && ev.target.closest && ev.target.closest('[data-act="pay"]')){ ev.preventDefault(); ev.target.closest('[data-act="pay"]').dispatchEvent(new MouseEvent("click",{bubbles:true})); return; }
+  if(ev.key==="Escape" && basiAperto){ basiAperto = false; renderBasi(); render(); return; }
   if(ev.key==="Escape" && chkOpen){ chkOpen = false; if(fxStop) fxStop(); renderChk(); return; }
 });
 
