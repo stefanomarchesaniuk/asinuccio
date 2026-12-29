@@ -3179,11 +3179,12 @@ function renderAsk(){
 function renderMano(){
   const c = calc(), tr = transfers(c);
   let h = `<div class="top"><h1>Asinuccio</h1><span class="tag">${OSPITE ? "Ospite al tavolo" : "Mano "+(S.history.length+1)}</span></div>` + avvisi();
-  if(OSPITE) h += `<div class="banner">Segna le accuse e guarda chi paga chi. In fondo c'è la classifica della serata. Quello che tocchi resta sul tuo telefono.</div>`;
+  if(OSPITE) h += `<div class="banner">Segna le accuse e guarda chi paga chi. La classifica della serata è qui sotto. Quello che tocchi resta sul tuo telefono.</div>`;
   if(S.sample) h += `<div class="banner"><b>Esempio caricato.</b> Tocca <b>Azzera accuse</b> per iniziare una mano vera.</div>`;
   h += `<div class="btn-row azioni"><button class="btn primary" data-act="chk-open" aria-haspopup="dialog">🃏 Che accuse ho?</button>${OSPITE ? "" : `<button class="btn" data-act="invita" aria-haspopup="dialog">📲 Invita</button>`}</div>`;
   if(!OSPITE && mandaKo) h += `<div class="banner">Gli ospiti non vedono ancora l'ultima classifica: manca il collegamento. Riprovo da sola.</div>`;
   if(!OSPITE && invitoVecchio()) h += `<div class="banner">Hai cambiato giocatori o valori dall'ultimo invito: fai inquadrare di nuovo il QR.</div>`;
+  if(OSPITE && S.canale) h += `<section class="card" id="live" aria-live="polite">${renderLive()}</section>`;
   h += renderAsk();
   h += `<section class="card"><h2>Chi paga chi</h2>${payGraph(tr.list, c.A)}
     ${tr.exact ? "" : `<p class="small muted">Con più di 16 giocatori i pagamenti potrebbero non essere il minimo possibile.</p>`}</section>`;
@@ -3192,7 +3193,7 @@ function renderMano(){
     <button class="btn" data-act="clear" ${c.A===0?"disabled":""}>${OSPITE ? "Azzera per la prossima mano" : "Azzera accuse"}</button>
   </div>`;
   if(S.history.length) h += `<div class="btn-row"><button class="btn" data-act="undo" id="undobtn">↩︎ Annulla chiusura mano ${S.history.length}</button></div>`;
-  if(OSPITE) return S.canale ? h + `<section class="card" id="live" aria-live="polite">${renderLive()}</section>` : h;
+  if(OSPITE) return h;
   h += `<section class="card"><details><summary>Come funziona</summary><div class="body">
     <div class="eq num">ν<sub>i</sub> = n · a<sub>i</sub> − A</div>
     <p><b>n</b> giocatori, <b>a<sub>i</sub></b> valore delle accuse del giocatore <i>i</i>, <b>A</b> valore totale di tutte le accuse.</p>

@@ -9,7 +9,7 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 - Salvataggio illeggibile: copia in `conta-accuse-v2-copia`.
 
 ## Classifica in diretta
-- Solo per gli ospiti, in fondo alla scheda Mano (`renderLive()`, `#live`); a loro "Come funziona" non compare.
+- Solo per gli ospiti, nella scheda Mano tra "Che accuse ho?" e "Chi ha accusato?" (`renderLive()`, `#live`); a loro "Come funziona" non compare.
 - `S.canale` = chiave casuale, ottavo elemento dell'invito. Da lì nome del canale e chiave AES-GCM (`apriCanale()`): i server vedono solo testo cifrato. Azzera tutto = canale nuovo.
 - Trasporto: due server MQTT pubblici (`SERVER`: EMQX e HiveMQ) via WebSocket, con un client minimo (`mqtt()`). `pubblica()` manda a entrambi un messaggio conservato, solo dopo il primo invito e solo se la classifica cambia; basta una conferma. `ascolta()`/`ricevi()` negli ospiti: vale il messaggio più recente.
 - Sono server di prova, senza garanzie: se non rispondono c'è un avviso e si riprova ogni 20 secondi; le mani restano comunque salvate sul telefono.
