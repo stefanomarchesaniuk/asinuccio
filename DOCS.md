@@ -1,0 +1,22 @@
+# Asinuccio: note per chi modifica il codice
+Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Prima era un artifact di claude.ai, dove i dati non restavano alla riapertura.
+
+## Dati e modi
+- Chi tiene il tavolo: link normale, localStorage `conta-accuse-v2` (`CASA`, non cambiarla). Mani in `S.history`, importi in centesimi.
+- Ospite: link con `#t=...` (`OSPITE`), localStorage separato `asinuccio-ospite-v1`. Non chiude mani, non cambia valori o giocatori: blocco in `AZIONI_OSPITE` e nel gestore `change`, non solo nei tasti. Stesso QR = la mano in corso resta; QR diverso = riparte.
+- Invito: `creaInvito()`/`leggiInvito()` = JSON base64url con versione, base, custom (ordine di `MULT`), extra, basi, asino, giocatori. Se cambia il formato, alza la versione. `S.invitato` = ultimo invito mostrato (avviso se vecchio).
+- `save()` scrive solo se cambia qualcosa e rilegge; se fallisce compare l'avviso (`memoriaKo`). `riallinea()` rilegge i dati se un'altra scheda ha salvato; non deve riscrivere, altrimenti due schede si rincorrono.
+- Salvataggio illeggibile: copia in `conta-accuse-v2-copia`.
+
+## Codice
+- Valori: `S.base` per le piccole; le altre = base x `MULT` salvo `S.custom`; `ricalcola()`, `migra()`. `renderValori()` per chi tiene il tavolo, `renderValoriOspite()` in sola lettura.
+- `valuta()` riconosce le accuse, `COMBO` testi ed esempi, `MAZZO` immagini base64 (righe lunghissime: filtrale quando leggi).
+- Guida: `GUIDE_EASY`, `GUIDE_FULL`; pagine con importi generate da `paginaViva()`.
+- Video: `video-base.mp4` e `video-completo.mp4` accanto a index.html. Se mancano (404), `cercaVideo()` mostra il collegamento all'artifact precedente; appena ci sono, compaiono da soli.
+- Saldo del giocatore i: n*a_i - A. `transfers()`: minimo numero di pagamenti; a parita, `NON_DIVIDE` non divide la quota.
+- "Astro del Ciuccio": funzioni `astro*`. `riapriMano()` riapre l'ultima mano.
+- QR: qrcode-generator 2.0.4 (MIT), incluso nella pagina.
+
+## Regole delle accuse
+Mazzo da 40, mano di 3 carte. Figure = Donna (8), Cavallo (9), Re (10). Le piccole si sommano (una volta ciascuna); una grande cancella le piccole. Due accuse uguali si annullano, tranne quella di briscola.
+Piccole (0,10): 15 = figura + 5, 17 = figura + 7, 20 = due figure (stesso seme), Frush = tre dello stesso seme. Extra (0,30, spente): Asso e re, Parione = 6 + 7 stesso seme. Grandi: Terzetta e Scaletta 1,00, Napoletana (1-2-3) 2,00, Scala reale (8-9-10) 3,00.
