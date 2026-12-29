@@ -2788,12 +2788,13 @@ function leggiInvito(t){ // null se il link è rovinato
 function statoOspite(t){
   const o = Object.assign(blankState(), t, {invito:INVITO});
   let v = null; try{ v = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
-  if(v && v.invito===INVITO){ o.accuse = v.accuse||{}; o.paid = v.paid||{}; } // stesso QR: la mano in corso resta
+  if(v && v.invito===INVITO){ // stesso QR: la mano in corso resta, con gli ultimi giocatori e valori ricevuti
+    fisse(o); if(v.live) applicaTavolo(o, v.live.cfg);
+    o.accuse = v.accuse||{}; o.paid = v.paid||{}; }
   if(v && v.canale && v.canale===o.canale) o.live = v.live; // stesso tavolo: l'ultima classifica ricevuta resta
   return fisse(o);
 }
 const linkInvito = () => location.href.split("#")[0].split("?")[0]+"#t="+creaInvito();
-const invitoVecchio = () => !!S.invitato && S.invitato!==creaInvito();
 function apriInvito(){
   const url = linkInvito(), q = qrcode(0,"L"); q.addData(url); q.make();
   S.invitato = creaInvito(); render(); closeWho(); pubblica();
@@ -2801,7 +2802,7 @@ function apriInvito(){
   d.innerHTML = `<div class="card invito" role="dialog" aria-modal="true" aria-label="Invita al tavolo"><h2>Invita al tavolo</h2>
     <div class="qr" id="qr">${q.createSvgTag({cellSize:4, margin:16, scalable:true})}</div>
     <p class="small">Gli altri lo inquadrano con la fotocamera: vedono giocatori e valori, segnano le accuse, leggono i pagamenti e seguono la classifica in diretta. Le mani le chiudi solo tu.</p>
-    <p class="small muted">Se cambi giocatori o valori, fallo inquadrare di nuovo.</p>
+    <p class="small muted">Se cambi giocatori o valori, agli invitati arrivano da soli.</p>
     <div class="btn-row"><button class="btn" data-act="mandalink">Manda il link</button><button class="btn primary" data-act="chiudi-invito">Chiudi</button></div></div>`;
   d.addEventListener("click", e=>{ if(e.target===d) closeWho(); });
   document.body.appendChild(d);
@@ -2857,7 +2858,7 @@ const consegna = (url, nome, testo) => new Promise((si,no)=>{ // vero solo quand
 });
 // Chi tiene il tavolo: manda solo dopo il primo invito e solo se la classifica è cambiata (o se la copia sui server invecchia: sono pubblici e possono svuotarsi).
 let mandando = false, mandaTimer = null, mandaKo = false;
-const classificaBreve = () => JSON.stringify([S.history.length, Object.values(totals()).map(o=>[o.name, o.ci, o.sum]).sort((a,b)=>b[2]-a[2])]);
+const classificaBreve = () => JSON.stringify([S.history.length, Object.values(totals()).map(o=>[o.name, o.ci, o.sum]).sort((a,b)=>b[2]-a[2]), creaInvito()]);
 async function pubblica(){
   if(OSPITE || !S.invitato || !S.canale || mandando) return;
   const k = S.canale, c = classificaBreve(), p = S.pubblicato;
@@ -2892,11 +2893,27 @@ async function ascolta(){
 async function ricevi(can, testo){
   try{
     const [iv, cif] = testo.split(".").map(deB64);
-    const [t, mani, righe] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, can.chiave, cif)));
+    const [t, mani, righe, cfg] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, can.chiave, cif)));
     if(S.live && S.live.t>=t) return; // più vecchia di quella che ho, o la stessa dall'altro server
-    S.live = {t, mani, righe:righe.map(([n,c,v])=>({name:String(n).slice(0,24), ci:c|0, sum:v|0}))};
-    save(); mostraLive();
+    S.live = {t, mani, cfg, righe:righe.map(([n,c,v])=>({name:String(n).slice(0,24), ci:c|0, sum:v|0}))};
+    if(applicaTavolo(S, cfg)){ selP = null; save(); render(); toast("Il tavolo ha aggiornato giocatori o valori"); }
+    else { save(); mostraLive(); }
   }catch(e){} // messaggio non nostro
+}
+// Ospite: giocatori e valori mandati dal tavolo. Le accuse segnate seguono il nome (o il colore, se è stato rinominato). Vero se qualcosa è cambiato.
+function cfgDi(o){ return JSON.stringify([o.base, Object.keys(MULT).map(id=>o.custom[id]||0), !!o.on.pxar, !!o.on.pxpa, o.basi, o.asino, o.players.map(p=>[p.name,p.ci])]); }
+function applicaTavolo(o, cfg){
+  const t = cfg ? leggiInvito(cfg) : null;
+  if(!t || t.canale!==o.canale || cfgDi(t)===cfgDi(o)) return false;
+  const vecchi = o.players, accuse = o.accuse;
+  o.accuse = {};
+  for(const p of t.players){
+    const q = vecchi.find(v=>v.name===p.name) || vecchi.find(v=>v.ci===p.ci && !t.players.some(n=>n.name===v.name));
+    if(q && accuse[q.id]) o.accuse[p.id] = accuse[q.id].filter(e=>!EXTRA.includes(e.presetId) || t.on[e.presetId]);
+  }
+  Object.assign(o, {base:t.base, custom:t.custom, basi:t.basi, asino:t.asino, on:t.on, players:t.players, paid:{}});
+  ricalcola(o);
+  return true;
 }
 function renderLive(){
   const l = S.live, mani = l ? l.mani : 0;
@@ -3133,7 +3150,7 @@ function renderValoriOspite(){
   return `<div class="top"><h1>Valori della serata</h1><span class="tag">Ospite al tavolo</span></div>${avvisi()}
     <section class="card"><h2>Accuse</h2><div class="list">${attive().map(p=>riga(esc(p.label),p.cents)).join("")}</div></section>
     <section class="card"><h2>Poste e asino</h2><div class="list">${riga("Prima posta",S.basi[0])}${riga("Seconda posta",S.basi[1])}${riga("Terza posta",S.basi[2])}${riga("Asino",S.asino)}</div></section>
-    <section class="card"><p class="small muted">Giocatori e valori li decide chi tiene il tavolo. Se li cambia, inquadra di nuovo il suo QR.</p>
+    <section class="card"><p class="small muted">Giocatori e valori li decide chi tiene il tavolo. Se li cambia, si aggiornano da soli.</p>
     <button class="btn" data-act="esci">Esci dal tavolo e apri la mia app</button></section>`;
 }
 function renderValori(){
@@ -3183,7 +3200,7 @@ function renderMano(){
   if(S.sample) h += `<div class="banner"><b>Esempio caricato.</b> Tocca <b>Azzera accuse</b> per iniziare una mano vera.</div>`;
   h += `<div class="btn-row azioni"><button class="btn primary" data-act="chk-open" aria-haspopup="dialog">🃏 Che accuse ho?</button>${OSPITE ? "" : `<button class="btn" data-act="invita" aria-haspopup="dialog">📲 Invita</button>`}</div>`;
   if(!OSPITE && mandaKo) h += `<div class="banner">Gli ospiti non vedono ancora l'ultima classifica: manca il collegamento. Riprovo da sola.</div>`;
-  if(!OSPITE && invitoVecchio()) h += `<div class="banner">Hai cambiato giocatori o valori dall'ultimo invito: fai inquadrare di nuovo il QR.</div>`;
+  if(!OSPITE && serate().some(x=>!x.salvata)) h += `<div class="banner">C'è una serata chiusa da salvare: vai in <b>Classifica</b>.</div>`;
   if(OSPITE && S.canale) h += `<section class="card" id="live" aria-live="polite">${renderLive()}</section>`;
   h += renderAsk();
   h += `<section class="card"><h2>Chi paga chi</h2>${payGraph(tr.list, c.A)}
@@ -3320,9 +3337,9 @@ function payGraph(list, A){
 
 /* ---------- Statistiche ---------- */
 let statSel = "all", expFmt = "freq";
-function totals(){
+function totals(H=S.history){
   const tot = {};
-  for(const r of S.history) for(const p of r.players){ tot[p.id] = tot[p.id] || {name:p.name, sum:0, active:false, ci:p.ci}; tot[p.id].name = p.name; tot[p.id].sum += p.nu; if(p.ci!==undefined) tot[p.id].ci = p.ci; }
+  for(const r of H) for(const p of r.players){ tot[p.id] = tot[p.id] || {name:p.name, sum:0, active:false, ci:p.ci}; tot[p.id].name = p.name; tot[p.id].sum += p.nu; if(p.ci!==undefined) tot[p.id].ci = p.ci; }
   for(const p of S.players){ tot[p.id] = tot[p.id] || {name:p.name, sum:0}; tot[p.id].name = p.name; tot[p.id].active = true; tot[p.id].ci = p.ci; }
   return tot;
 }
@@ -3392,16 +3409,18 @@ function exportText(fmt, tot){
 }
 
 /* ---------- Astro del Ciuccio: la prima pagina della serata ---------- */
-function astroDati(){
-  const tot = totals(), H = S.history;
+function astroDati(H){
+  const tot = totals(H);
   const nascoste = new Set(S.presets.filter(p=>!visibile(p)).map(p=>p.label));
   const st = {};
   let colpo = null;
   H.forEach((r,i)=>r.players.forEach(p=>{
-    const x = st[p.id] || (st[p.id] = {id:p.id, mani:0, con:0, paga:0, cum:0, min:0, max:0, rimonta:0});
+    const x = st[p.id] || (st[p.id] = {id:p.id, mani:0, con:0, paga:0, cum:0, min:0, max:0, rimonta:0, botta:0, digiuno:0, secco:0, quali:{}});
     x.mani++; x.cum += p.nu; x.min = Math.min(x.min,x.cum); x.max = Math.max(x.max,x.cum); x.rimonta = Math.max(x.rimonta, x.cum-x.min);
     if(p.nu<0) x.paga++;
-    const acc = (p.acc||[]).filter(l=>!nascoste.has(l)); if(acc.length) x.con++;
+    const acc = (p.acc||[]).filter(l=>!nascoste.has(l)); if(acc.length){ x.con++; x.secco = 0; } else x.digiuno = Math.max(x.digiuno, ++x.secco);
+    x.botta = Math.min(x.botta, p.nu);
+    for(const l of acc) x.quali[l] = (x.quali[l]||0)+1;
     for(const l of acc){ const pr = S.presets.find(q=>q.label===l); if(!pr) continue;
       const v = DEFAULT_PRESETS.find(q=>q.id===pr.id).cents; // forza = valore standard
       if(!colpo || v>colpo.v || (v===colpo.v && p.nu>colpo.nu)) colpo = {v, pr, id:p.id, nu:p.nu, mano:i+1}; }
@@ -3409,39 +3428,59 @@ function astroDati(){
   const rows = Object.values(st).map(x=>({...x, name:tot[x.id].name, sum:tot[x.id].sum})).sort((a,b)=>b.sum-a.sum);
   return {rows, colpo, n:H.length};
 }
-function astroTitoli(d){
-  const w = d.rows[0], s = d.rows[1], l = d.rows[d.rows.length-1], N = w.name.toUpperCase();
+// I testi ruotano con il numero della serata: due serate di fila non escono uguali.
+const gira = (arr, k, salto=0) => arr[(k+salto)%arr.length];
+const TESTATE = ["EDIZIONE STRAORDINARIA DI NATALE","ULTIMA EDIZIONE DELLA NOTTE","SPECIALE TAVOLO VERDE","EDIZIONE DEL MATTINO DOPO","SUPPLEMENTO DELLE FESTE","DIRETTA DALLA TAVOLA","EDIZIONE CON PANETTONE AVANZATO"];
+function astroTitoli(d, k){
+  const w = d.rows[0], s = d.rows[1], l = d.rows[d.rows.length-1], W = w.name, N = W.toUpperCase(), L = l.name;
   let t;
-  if(w.sum<=0) t = "TUTTI PARI, È UN MIRACOLO";
-  else if(s && s.sum===w.sum) t = "DUE RE MAGI IN TESTA";
-  else if(d.colpo && d.colpo.pr.id==="psr" && d.colpo.id===w.id) t = "NATALE REALE PER "+N;
-  else if(w.sum<100) t = "SERATA TIRCHIA: VINCE "+N;
-  else if(s && w.sum-s.sum<=50) t = "FOTOFINISH: LA SPUNTA "+N;
-  else if(s && w.sum>=2*Math.max(s.sum,1)) t = N+" SBANCA IL TAVOLO";
-  else t = N+" SI PRENDE IL PANETTONE";
-  const sotto = w.sum<=0 ? "La redazione non ci crede e ha chiesto di ricontare." : [
-    l.name+" chiede il riconteggio. La redazione lo respinge.",
-    l.name+" annuncia: \u00abA Capodanno mi rifaccio\u00bb.",
-    "Babbo Natale passa da "+w.name+". Da "+l.name+" passa a riscuotere.",
-    l.name+" dichiara: \u00abLe carte erano truccate\u00bb. Nessuna prova."][d.n%4];
+  if(w.sum<=0) t = gira(["TUTTI PARI, È UN MIRACOLO","PAREGGIO STORICO AL TAVOLO","NESSUNO VINCE, NESSUNO PIANGE"],k);
+  else if(s && s.sum===w.sum) t = gira(["DUE RE MAGI IN TESTA","CORONA DIVISA A METÀ","IN DUE SUL PODIO PIÙ ALTO"],k);
+  else if(d.colpo && d.colpo.pr.id==="psr" && d.colpo.id===w.id) t = gira(["NATALE REALE PER "+N,N+" CALA LA SCALA REALE","SUA MAESTÀ "+N],k);
+  else if(w.sum<100) t = gira(["SERATA TIRCHIA: VINCE "+N,"SPICCIOLI E GLORIA PER "+N,N+" VINCE IL RESTO DEL PANE"],k);
+  else if(s && w.sum-s.sum<=50) t = gira(["FOTOFINISH: LA SPUNTA "+N,N+" PER UN SOFFIO","ALL'ULTIMA CARTA: "+N],k);
+  else if(s && w.sum>=2*Math.max(s.sum,1)) t = gira([N+" SBANCA IL TAVOLO",N+", CAPPOTTO SENZA APPELLO","IL TAVOLO SI ARRENDE A "+N],k);
+  else t = gira([N+" SI PRENDE IL PANETTONE",N+" PASSA ALL'INCASSO",N+" DETTA LEGGE","SERATA D'ORO PER "+N,N+" NON FA PRIGIONIERI",N+" RIEMPIE IL SALVADANAIO","COLPACCIO DI "+N],k);
+  const sotto = w.sum<=0 ? gira(["La redazione non ci crede e ha chiesto di ricontare.","Gli esperti parlano di evento irripetibile.","Ognuno torna a casa con quello che aveva."],k) : gira([
+    L+" chiede il riconteggio. La redazione lo respinge.",
+    L+" annuncia: «A Capodanno mi rifaccio».",
+    "Babbo Natale passa da "+W+". Da "+L+" passa a riscuotere.",
+    L+" dichiara: «Le carte erano truccate». Nessuna prova.",
+    W+" nega ogni accordo con il mazziere.",
+    "Fonti vicine a "+L+": «Era il posto a tavola».",
+    W+" offre il caffè. Forse. Con comodo.",
+    "Il mazzo sarà ascoltato in mattinata.",
+    L+" valuta un corso serale di briscola.",
+    W+": «Solo bravura». Il tavolo non commenta."],k);
   return [t, sotto];
 }
-function astroPremi(d){
+const OROSCOPO = ["Le stelle consigliano: mescola di più.","Giove in Bastoni: domani va meglio.","Evita di sederti nello stesso posto.","Fortuna in arrivo, ma viaggia in treno.","Venere suggerisce: offri il torrone e spera.","Settimana ideale per accusare. La prossima.","Marte in Denari: tieni stretto il portamonete.","Sfortuna al gioco: si spera nel resto."];
+function astroPremi(d, k){
   const out = [], usati = new Set(), R = d.rows;
   const best = (f, ok) => R.filter(x=>ok(x) && !usati.has(x.id)).sort((a,b)=>f(b)-f(a))[0];
-  const add = (x, nome, testo) => { if(x && out.length<3){ usati.add(x.id); out.push({nome, chi:x.name, testo:testo(x)}); } };
-  add(best(x=>x.con, x=>x.con>=2), "🎯 Il cecchino", x=>"accuse in "+x.con+" mani su "+x.mani);
-  add(best(x=>x.mani, x=>x.con===0 && x.mani>=2 && x.mani*2>=d.n), "🦗 Non pervenuto", x=>"zero accuse in "+x.mani+" mani");
-  add(best(x=>x.rimonta, x=>x.rimonta>=100 && x.min<0), "🎢 La rimonta", x=>"risale di "+eur(x.rimonta));
-  add(best(x=>x.paga, x=>x.paga>=2), "🎅 Il benefattore", x=>"ha pagato in "+x.paga+" mani");
-  add(best(x=>x.max-x.min, x=>x.max-x.min>0), "🎄 Montagne russe", x=>"tra "+eur(x.min,true)+" e "+eur(x.max,true));
+  const top = x => Object.entries(x.quali).sort((a,b)=>b[1]-a[1])[0] || ["",0];
+  const PREMI = [
+    [x=>x.con, x=>x.con>=2, ["🎯 Il cecchino","🧲 La calamita","🔮 Il veggente"], x=>"accuse in "+x.con+" mani su "+x.mani],
+    [x=>x.mani, x=>x.con===0 && x.mani>=2 && x.mani*2>=d.n, ["🦗 Non pervenuto","👻 Il fantasma","🕊️ Il pacifista"], x=>"zero accuse in "+x.mani+" mani"],
+    [x=>x.rimonta, x=>x.rimonta>=100 && x.min<0, ["🎢 La rimonta","🧗 La scalata","🔥 La fenice"], x=>"risale di "+eur(x.rimonta)],
+    [x=>x.paga, x=>x.paga>=2, ["🎅 Il benefattore","🏦 La banca","🎁 Il generoso"], x=>"ha pagato in "+x.paga+" mani"],
+    [x=>x.max-x.min, x=>x.max-x.min>0, ["🎄 Montagne russe","🌪️ Il ciclone","🎭 Il colpo di scena"], x=>"tra "+eur(x.min,true)+" e "+eur(x.max,true)],
+    [x=>-x.botta, x=>x.botta<=-50, ["💸 La stangata","🧾 Il conto salato","🥶 La doccia fredda"], x=>eur(-x.botta)+" persi in un colpo"],
+    [x=>x.digiuno, x=>x.con>0 && x.digiuno>=3, ["🏜️ La traversata","⏳ La lunga attesa","🥖 Il digiuno"], x=>x.digiuno+" mani di fila a secco"],
+    [x=>top(x)[1], x=>top(x)[1]>=2, ["🔁 Il disco rotto","💘 L'affezionato","📌 La fissazione"], x=>top(x)[0]+" per "+top(x)[1]+" volte"],
+  ];
+  for(let i=0;i<PREMI.length && out.length<3;i++){
+    const [f, ok, nomi, testo] = gira(PREMI, k*3, i), x = best(f, ok);
+    if(x){ usati.add(x.id); out.push({nome:gira(nomi,k), chi:x.name, testo:testo(x)}); }
+  }
   return out;
 }
 const astroImg = src => new Promise((ok,no)=>{ const i = new Image(); i.onload = ()=>ok(i); i.onerror = no; i.src = src; });
-async function astroDisegna(){
-  const d = astroDati(); if(!d.rows.length) return null;
-  const W = 1080, rh = 40, premi = astroPremi(d);
-  const H = 660 + (d.colpo?226:0) + d.rows.length*rh + (premi.length?170:0) + 100;
+async function astroDisegna(x){
+  const d = astroDati(x ? x.mani : S.history); if(!d.rows.length) return null;
+  const k = x ? Math.max(0, serate().indexOf(x)) : serate().length, quando = x ? new Date(x.id) : new Date();
+  const W = 1080, rh = 40, premi = astroPremi(d, k);
+  const H = 660 + (d.colpo?226:0) + d.rows.length*rh + (premi.length?170:0) + 160;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const g = cv.getContext("2d");
   const SERIF = "Georgia, 'Times New Roman', serif", SANS = "-apple-system, 'Segoe UI', Roboto, sans-serif";
@@ -3452,15 +3491,15 @@ async function astroDisegna(){
     g.fillStyle = o.c||INK; g.textAlign = o.a||"left"; g.fillText(s,x,y); };
   rect(0,0,W,H,"#f7f0dd");
   // Testata
-  txt("✦  EDIZIONE STRAORDINARIA DI NATALE  ✦", W/2, 54, 24, {a:"center", w:700, c:ROSSO});
+  txt("✦  "+gira(TESTATE,k)+"  ✦", W/2, 54, 24, {a:"center", w:700, c:ROSSO});
   txt("Astro del Ciuccio", W/2, 148, 96, {a:"center", w:700, f:SERIF, max:830});
   for(const x of [76, W-76]) txt("🌟", x, 138, 58, {a:"center"});
   rect(54,174,W-108,8,VERDE); rect(54,186,W-108,3,ROSSO);
-  txt(new Date().toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"}).toUpperCase(), 54, 225, 25);
+  txt(quando.toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"}).toUpperCase(), 54, 225, 25);
   txt(d.n+(d.n===1?" MANO":" MANI")+" · "+d.rows.length+" GIOCATORI", W-54, 225, 25, {a:"right"});
   rect(54,243,W-108,2,INK);
   // Titolone
-  const [tit, sotto] = astroTitoli(d);
+  const [tit, sotto] = astroTitoli(d, k);
   let righe = [tit];
   g.font = "700 80px "+SERIF;
   if(g.measureText(tit).width>W-108){ const p = tit.split(" "); let k = 1, best = 1e9;
@@ -3470,7 +3509,7 @@ async function astroDisegna(){
   txt(sotto, W/2, 466, 30, {a:"center", i:true, f:SERIF});
   // Primo e ultimo
   const w = d.rows[0], l = d.rows[d.rows.length-1];
-  [[54,"🌟 LA STELLA COMETA",w],[551,"🫏 IL CIUCCIO DELLA SERATA",l]].forEach(([x,k,p])=>{
+  [[54,gira(["🌟 LA STELLA COMETA","👑 IL TRONO","🏆 IN CIMA AL PRESEPE"],k),w],[551,gira(["🫏 IL CIUCCIO DELLA SERATA","🫏 L'ASINELLO D'ONORE","🫏 ULTIMO NELLA STALLA"],k),l]].forEach(([x,k,p])=>{
     rect(x,496,475,176,"#fffaf0"); g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(x,496,475,176);
     txt(k, x+22, 535, 24, {w:700, c:ROSSO, max:430});
     txt(p.name, x+22, 592, 52, {w:700, f:SERIF, max:430});
@@ -3485,7 +3524,7 @@ async function astroDisegna(){
     imgs.forEach((im,i)=>{ const cw = 100, ch = cw*im.height/im.width; g.save();
       g.translate(128+i*62, y+101+(i===1?-6:4)); g.rotate((i-(imgs.length-1)/2)*0.17);
       g.shadowColor = "rgba(0,0,0,.55)"; g.shadowBlur = 10; rect(-cw/2-4,-ch/2-4,cw+8,ch+8,"#fff"); g.shadowBlur = 0; g.shadowColor = "transparent"; g.strokeStyle = "#999"; g.lineWidth = 1; g.strokeRect(-cw/2-4,-ch/2-4,cw+8,ch+8); g.drawImage(im,-cw/2,-ch/2,cw,ch); g.restore(); });
-    txt(c.pr.id==="psr" ? "CHE CULO!" : "IL COLPO DELLA SERATA", 350, y+68, 50, {w:700, f:SERIF, c:"#ffd54a", max:650});
+    txt(c.pr.id==="psr" ? "CHE CULO!" : gira(["IL COLPO DELLA SERATA","CHE MANO!","DA INCORNICIARE","ROBA DA RACCONTARE"],k), 350, y+68, 50, {w:700, f:SERIF, c:"#ffd54a", max:650});
     txt("Mano "+c.mano+", "+chi+": "+c.pr.label+".", 350, y+122, 31, {c:"#fff6d8", max:650});
     if(c.nu>0) txt("In quella mano porta a casa "+eur(c.nu)+".", 350, y+164, 31, {c:"#fff6d8", max:650});
     y += 226;
@@ -3508,28 +3547,47 @@ async function astroDisegna(){
       txt(p.testo, x, y+134, 25, {a:"center", max:cw-24}); });
     y += 170;
   }
+  txt("Oroscopo per "+l.name+": "+gira(OROSCOPO,k), W/2, H-72, 27, {a:"center", i:true, f:SERIF});
   txt("Contano solo le accuse: basi e asini esclusi.", W/2, H-28, 22, {a:"center", i:true, c:"#6d6250"});
   return cv;
 }
 let astroFile = null;
 function astroChiudi(){ const el = document.getElementById("astro"); if(el) el.remove(); astroFile = null; }
-async function astroApri(){
-  let cv; try{ cv = await astroDisegna(); }catch(e){ console.error(e); }
+// x = serata chiusa (Astro + dati da salvare); senza x è l'anteprima della serata in corso.
+async function astroApri(x){
+  let cv; try{ cv = await astroDisegna(x); }catch(e){ console.error(e); }
   if(!cv){ toast("Non riesco a creare l'immagine"); return; }
   astroChiudi();
-  const url = cv.toDataURL("image/png");
   const el = document.createElement("div"); el.id = "astro";
   el.innerHTML = `<div class="astro-box" role="dialog" aria-modal="true" aria-label="Astro del Ciuccio">
-    <div class="astro-btn"><button class="btn primary" data-act="astro-share" hidden>Condividi</button><button class="btn" data-act="astro-close">Chiudi</button></div>
-    <p class="small">Per salvarla o inviarla: tieni premuto sull'immagine.</p>
-    <img src="${url}" alt="La prima pagina della serata"></div>`;
+    <div class="astro-btn"><button class="btn primary" data-act="astro-share" hidden>${x?"Salva su iCloud":"Condividi"}</button><button class="btn" data-act="astro-close">Chiudi</button></div>
+    <p class="small">${x ? "Serata chiusa. Tocca <b>Salva su iCloud</b> → <b>Salva su File</b> → iCloud Drive → <b>Asinuccio</b>." : "Anteprima: la serata è ancora aperta."}</p>
+    <img src="${cv.toDataURL("image/png")}" alt="La prima pagina della serata"></div>`;
   document.body.appendChild(el);
-  cv.toBlob(b=>{ if(!b) return; const f = new File([b], "Astro del Ciuccio.png", {type:"image/png"});
-    if(navigator.canShare && navigator.canShare({files:[f]})){ astroFile = f; const s = el.querySelector('[data-act="astro-share"]'); if(s) s.hidden = false; } }, "image/png");
+  cv.toBlob(b=>{ if(!b || !el.isConnected) return;
+    const nome = x ? nomeFile(x) : "Asinuccio";
+    const files = [new File([b], nome+" - Astro.png", {type:"image/png"})];
+    const puo = f => !!(navigator.canShare && navigator.canShare({files:f}));
+    if(x){ // alcuni browser non condividono i .json: si ripiega sul .txt
+      const t = datiSerata(x);
+      let d = new File([t], nome+" - dati.json", {type:"application/json"});
+      if(navigator.canShare && !puo([...files, d])) d = new File([t], nome+" - dati.txt", {type:"text/plain"});
+      files.push(d);
+    }
+    const tasto = el.querySelector('[data-act="astro-share"]');
+    if(puo(files)){ astroFile = {files, x}; tasto.hidden = false; }
+    else if(x){ // computer: si scaricano i due file
+      const p = document.createElement("div"); p.className = "astro-btn";
+      files.forEach((f,i)=>{ const l = document.createElement("a"); l.className = "btn"; l.href = URL.createObjectURL(f); l.download = f.name; l.textContent = i ? "Scarica i dati" : "Scarica l'Astro"; p.appendChild(l); });
+      el.querySelector(".astro-box").insertBefore(p, el.querySelector("img"));
+    }
+  }, "image/png");
 }
 function astroCondividi(){
   if(!astroFile) return;
-  navigator.share({files:[astroFile]}).catch(e=>{ if(e && e.name!=="AbortError") toast("Tieni premuto sull'immagine per inviarla"); });
+  const x = astroFile.x;
+  navigator.share({files:astroFile.files}).then(()=>{ if(x){ x.salvata = true; render(); } })
+    .catch(e=>{ if(e && e.name!=="AbortError") toast("Salvataggio non riuscito: riprova dalla Classifica"); });
 }
 
 const dotFor = r => r.ci!==undefined ? `<span class="dot" style="--pc:var(--c${r.ci%NCOL})"></span>` : "";
@@ -3540,6 +3598,43 @@ function barre(rows){
       <div class="track" role="img" aria-label="${esc(r.name)} ${eur(r.sum,true)}"><div class="fill ${r.sum>0?"gain":"loss"}" style="width:${Math.abs(r.sum)/max*50}%"></div></div>
       <b class="num ${r.sum>0?"gain-t":r.sum<0?"loss-t":""}">${eur(r.sum,true)}</b></div>`).join("");
 }
+/* ---------- Serate ---------- */
+const due = n => String(n).padStart(2,"0");
+const giorno = d => d.getFullYear()+"-"+due(d.getMonth()+1)+"-"+due(d.getDate());
+const serate = () => S.serate || (S.serate = []);
+const nomeSerata = x => new Date(x.id).toLocaleDateString("it-IT",{day:"numeric",month:"long"})+", ore "+new Date(x.id).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"});
+const nomeFile = x => { const d = new Date(x.id); return "Asinuccio "+giorno(d)+" "+due(d.getHours())+due(d.getMinutes()); };
+function datiSerata(x){
+  const tot = totals(x.mani);
+  const ids = new Set(x.mani.flatMap(r=>r.players.map(p=>p.id)));
+  return JSON.stringify({app:"Asinuccio", formato:1, serata:x.id, importi:"centesimi di euro",
+    valori:x.valori,
+    classifica:Object.entries(tot).filter(([id])=>ids.has(id)).map(([id,o])=>({giocatore:o.name, saldo_cent:o.sum})).sort((a,b)=>b.saldo_cent-a.saldo_cent),
+    mani:x.mani.map((r,i)=>({mano:i+1, data:r.data||"", ora:r.time, totale_accuse_cent:r.A, valori:r.val||null,
+      giocatori:r.players.map(p=>({giocatore:p.name, accuse:p.acc||[], valore_accuse_cent:p.a, saldo_cent:p.nu}))}))
+  }, null, 1);
+}
+function chiudiSerata(){
+  if(!S.history.length) return;
+  const x = {id:new Date().toISOString(), mani:S.history, salvata:false,
+    valori:{base:S.base, custom:{...S.custom}, extra:{...S.on}, basi:[...S.basi], asino:S.asino}};
+  serate().push(x); S.history = []; S.accuse = {}; S.paid = {}; selP = null; render();
+  astroApri(x);
+}
+function riapriSerata(){
+  if(S.history.length || !serate().length) return;
+  S.history = serate().pop().mani; render(); toast("Serata riaperta");
+}
+function sezioneSerate(){
+  const l = serate(); if(!l.length) return "";
+  return `<section class="card"><h2>Serate chiuse</h2><div class="rounds">
+    ${l.slice().reverse().map(x=>`<div class="round"><div class="li" style="border:0;padding:0"><b>${esc(nomeSerata(x))}</b><span class="small muted">${x.mani.length} ${x.mani.length===1?"mano":"mani"}${x.salvata?" · salvata":" · da salvare"}</span></div>
+      <div class="btn-row"><button class="btn" data-act="serata-apri" data-id="${x.id}">🌟 Astro e salvataggio</button></div></div>`).join("")}
+    </div>
+    ${S.history.length ? "" : `<div class="btn-row"><button class="btn" data-act="riapri-serata" id="riapribtn">↩︎ Riapri l'ultima serata</button></div>`}
+    <p class="small muted">Salvataggio: tocca <b>Salva su iCloud</b>, poi <b>Salva su File</b> → iCloud Drive → cartella <b>Asinuccio</b>.</p></section>`;
+}
+
 function renderClassifica(){
   const tot = totals();
   const rows = Object.entries(tot).map(([id,o])=>({id,...o})).sort((a,b)=>b.sum-a.sum);
@@ -3548,8 +3643,8 @@ function renderClassifica(){
     <div class="bars">${barre(rows)}</div>
     ${S.history.length===0 ? `<p class="muted small">Ancora nessuna mano salvata. Chiudi una mano dalla scheda Mano per vedere saldi e statistiche accumularsi.</p>`:""}
   </section>`;
-  if(!S.history.length) return h;
-  h += `<div class="btn-row azioni"><button class="btn primary" data-act="astro-open">🌟 Crea l'Astro del Ciuccio</button></div>`;
+  if(!S.history.length) return h + sezioneSerate();
+  h += `<div class="btn-row azioni"><button class="btn" data-act="astro-open">🌟 Anteprima Astro</button><button class="btn primary" data-act="chiudi-serata" id="seratabtn">🌙 Chiudi serata</button></div>`;
 
   // Andamento
   if(S.history.length>=2){
@@ -3629,6 +3724,7 @@ function renderClassifica(){
     <p class="small muted">${expFmt==="freq"?"Una riga per accusa e per giocatore (più il totale): accusa, giocatore, volte, mani.":expFmt==="matrice"?"La matrice giocatori × accuse: quante volte ciascuno ha fatto ciascuna accusa.":expFmt==="mani"?"Una riga per mano e per giocatore: saldo e valore delle accuse in centesimi, accuse separate da +.":"Tutte le mani in JSON, importi in centesimi."} Le colonne sono separate da tabulazione: incolla in Excel o Fogli Google e si dividono da sole.</p>
     <textarea class="exp" id="exp" readonly rows="6" aria-label="Testo da esportare">${esc(txt)}</textarea>
     <button class="btn primary" data-act="copy">Copia negli appunti</button></section>`;
+  h += sezioneSerate();
   return h;
 }
 
@@ -3890,9 +3986,12 @@ document.addEventListener("click", ev=>{
     toast(was ? pname(pid)+": pagamento annullato" : pname(pid)+" ha saldato"); return; }
   if(a==="clear"){ S.accuse = {}; S.paid = {}; selP = null; S.sample = false; render(); toast("Accuse azzerate"); return; }
   if(a==="close"){ const c = calc(); if(c.A===0) return; touch();
-    S.history.push({ time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), A:c.A, players:S.players.map(p=>({id:p.id,name:p.name,ci:p.ci,nu:c.nu[p.id],a:c.a[p.id],acc:(S.accuse[p.id]||[]).map(e=>e.label)})) });
+    S.history.push({ data:giorno(new Date()), time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), val:{base:S.base, custom:{...S.custom}}, A:c.A, players:S.players.map(p=>({id:p.id,name:p.name,ci:p.ci,nu:c.nu[p.id],a:c.a[p.id],acc:(S.accuse[p.id]||[]).map(e=>e.label)})) });
     S.accuse = {}; S.paid = {}; selP = null; render(); toast("Mano "+S.history.length+" salvata"); return; }
   if(a==="astro-open"){ astroApri(); return; }
+  if(a==="chiudi-serata"){ confirmTwice("seratabtn","🌙 Chiudi serata",chiudiSerata); return; }
+  if(a==="riapri-serata"){ confirmTwice("riapribtn","↩︎ Riapri l'ultima serata",riapriSerata); return; }
+  if(a==="serata-apri"){ const x = serate().find(y=>y.id===el.dataset.id); if(x) astroApri(x); return; }
   if(a==="astro-close"){ astroChiudi(); return; }
   if(a==="astro-share"){ astroCondividi(); return; }
   if(a==="undo"){ if(!S.history.length) return;
@@ -3919,7 +4018,7 @@ document.addEventListener("click", ev=>{
     if(i>=0) chkCards.splice(i,1); else if(chkCards.length<3) chkCards.push({v,s});
     renderChk(); if(chkCards.length===3) effetto(forzaDi(valuta(chkCards, S.on).list.map(x=>x.id))); return; }
   if(a==="std"){ S.presets = DEFAULT_PRESETS.map(p=>({...p})); S.base = 10; S.custom = {}; S.basi = [50,30,20]; S.asino = 30; fisse(S); render(); toast("Valori standard ripristinati"); return; }
-  if(a==="reset"){ confirmTwice("resetbtn","Azzera tutto e ricomincia",()=>{ const t = S.tab; S = blankState(); S.tab = t; selP = null; render(); toast("App azzerata"); }); return; }
+  if(a==="reset"){ confirmTwice("resetbtn","Azzera tutto e ricomincia",()=>{ const t = S.tab, arch = S.serate; S = blankState(); S.tab = t; if(arch) S.serate = arch; selP = null; render(); toast("App azzerata"); }); return; }
 });
 document.addEventListener("change", ev=>{
   const el = ev.target; const a = el.dataset && el.dataset.act; if(!a || OSPITE) return;

@@ -11,9 +11,14 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 ## Classifica in diretta
 - Solo per gli ospiti, nella scheda Mano tra "Che accuse ho?" e "Chi ha accusato?" (`renderLive()`, `#live`); a loro "Come funziona" non compare.
 - `S.canale` = chiave casuale, ottavo elemento dell'invito. Da lì nome del canale e chiave AES-GCM (`apriCanale()`): i server vedono solo testo cifrato. Azzera tutto = canale nuovo.
-- Trasporto: due server MQTT pubblici (`SERVER`: EMQX e HiveMQ) via WebSocket, con un client minimo (`mqtt()`). `pubblica()` manda a entrambi un messaggio conservato, solo dopo il primo invito e solo se la classifica cambia; basta una conferma. `ascolta()`/`ricevi()` negli ospiti: vale il messaggio più recente.
+- Trasporto: due server MQTT pubblici (`SERVER`: EMQX e HiveMQ) via WebSocket, con un client minimo (`mqtt()`). `pubblica()` manda a entrambi un messaggio conservato, solo dopo il primo invito e solo se la classifica cambia; basta una conferma. Il messaggio porta anche l'invito corrente: `applicaTavolo()` aggiorna giocatori e valori negli ospiti senza nuovo QR. `ascolta()`/`ricevi()` negli ospiti: vale il messaggio più recente.
 - Sono server di prova, senza garanzie: se non rispondono c'è un avviso e si riprova ogni 20 secondi; le mani restano comunque salvate sul telefono.
 - ntfy.sh non va usato: dal 16 dicembre 2026 blocca gli invii dalle pagine web di altri siti.
+
+## Serate
+- `S.serate` = serate chiuse: `{id (ISO), mani, valori, salvata}`. "Azzera tutto" NON le cancella. Ogni mano ha `data`, `time`, `val` (valori in vigore).
+- "Chiudi serata" archivia, svuota `S.history`, apre l'Astro con "Salva su iCloud" (`navigator.share` di PNG + JSON; una pagina web non può scrivere in iCloud senza un tocco). Cartella indicata all'utente: iCloud Drive/Asinuccio.
+- Testi dell'Astro a rotazione (`gira()`, indice = numero della serata).
 
 ## Codice
 - Valori: `S.base` per le piccole; le altre = base x `MULT` salvo `S.custom`; `ricalcola()`, `migra()`. `renderValori()` per chi tiene il tavolo, `renderValoriOspite()` in sola lettura.
