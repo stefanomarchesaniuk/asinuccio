@@ -2771,17 +2771,17 @@ function riallinea(){
 // Nel link: versione, valori e giocatori in JSON base64url. Niente mani né classifica.
 const EXTRA = ["pxar","pxpa"];
 function creaInvito(){
-  const o = [1, S.base, Object.keys(MULT).map(id=>S.custom[id]||0), EXTRA.map(id=>S.on[id]?1:0), S.basi, S.asino, S.players.map(p=>[p.name, p.ci])];
+  const o = [1, S.base, Object.keys(MULT).map(id=>S.custom[id]||0), EXTRA.map(id=>S.on[id]?1:0), S.basi, S.asino, S.players.map(p=>[p.name, p.ci]), S.canale];
   let b = ""; new TextEncoder().encode(JSON.stringify(o)).forEach(x=>{ b += String.fromCharCode(x); });
   return btoa(b).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 }
 function leggiInvito(t){ // null se il link è rovinato
   try{
     const o = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(atob(t.replace(/-/g,"+").replace(/_/g,"/")), c=>c.charCodeAt(0))));
-    const ok = c => Number.isInteger(c) && c>0 && c<1e7, [v, base, cu, on, basi, asino, gio] = o;
+    const ok = c => Number.isInteger(c) && c>0 && c<1e7, [v, base, cu, on, basi, asino, gio, canale] = o;
     if(v!==1 || !ok(base) || !ok(asino) || basi.length!==3 || !basi.every(ok) || gio.length<2 || gio.length>40) return null;
     const custom = {}; Object.keys(MULT).forEach((id,i)=>{ if(ok(cu[i])) custom[id] = cu[i]; });
-    return {base, custom, basi, asino, on:{pxar:!!on[0], pxpa:!!on[1]},
+    return {canale:/^[\w-]{22}$/.test(canale) ? canale : "", base, custom, basi, asino, on:{pxar:!!on[0], pxpa:!!on[1]},
       players:gio.map(([n,c],i)=>({id:"o"+(i+1), name:String(n).slice(0,24), ci:Number.isInteger(c) && c>=0 ? c : i}))};
   }catch(e){ return null; }
 }
@@ -2789,17 +2789,18 @@ function statoOspite(t){
   const o = Object.assign(blankState(), t, {invito:INVITO});
   let v = null; try{ v = JSON.parse(localStorage.getItem(KEY)); }catch(e){}
   if(v && v.invito===INVITO){ o.accuse = v.accuse||{}; o.paid = v.paid||{}; } // stesso QR: la mano in corso resta
+  if(v && v.canale && v.canale===o.canale) o.live = v.live; // stesso tavolo: l'ultima classifica ricevuta resta
   return fisse(o);
 }
 const linkInvito = () => location.href.split("#")[0].split("?")[0]+"#t="+creaInvito();
 const invitoVecchio = () => !!S.invitato && S.invitato!==creaInvito();
 function apriInvito(){
   const url = linkInvito(), q = qrcode(0,"L"); q.addData(url); q.make();
-  S.invitato = creaInvito(); render(); closeWho();
+  S.invitato = creaInvito(); render(); closeWho(); pubblica();
   const d = document.createElement("div"); d.id = "who"; d.className = "who";
   d.innerHTML = `<div class="card invito" role="dialog" aria-modal="true" aria-label="Invita al tavolo"><h2>Invita al tavolo</h2>
     <div class="qr" id="qr">${q.createSvgTag({cellSize:4, margin:16, scalable:true})}</div>
-    <p class="small">Gli altri lo inquadrano con la fotocamera: vedono giocatori e valori, segnano le accuse e leggono i pagamenti. Le mani le chiudi solo tu.</p>
+    <p class="small">Gli altri lo inquadrano con la fotocamera: vedono giocatori e valori, segnano le accuse, leggono i pagamenti e seguono la classifica in diretta. Le mani le chiudi solo tu.</p>
     <p class="small muted">Se cambi giocatori o valori, fallo inquadrare di nuovo.</p>
     <div class="btn-row"><button class="btn" data-act="mandalink">Manda il link</button><button class="btn primary" data-act="chiudi-invito">Chiudi</button></div></div>`;
   d.addEventListener("click", e=>{ if(e.target===d) closeWho(); });
@@ -2810,6 +2811,65 @@ function mandaLink(){
   if(navigator.share){ navigator.share({title:"Asinuccio", text:"Entra al tavolo di Asinuccio", url}).catch(()=>{}); return; }
   (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(()=>toast("Link copiato")).catch(()=>toast("Non riesco a copiare il link: usa il QR"));
 }
+/* ---------- Classifica in diretta ---------- */
+// Il telefono che tiene il tavolo manda la classifica a ntfy.sh (gratuito, senza account), gli ospiti la ricevono.
+// Nel QR c'è una chiave casuale (S.canale): da lì vengono sia il nome del canale sia la cifratura, quindi il servizio non legge nomi né importi.
+const SERVIZIO = "https://ntfy.sh";
+const b64 = u => { let b = ""; u.forEach(x=>{ b += String.fromCharCode(x); }); return btoa(b); };
+const deB64 = t => Uint8Array.from(atob(t), c=>c.charCodeAt(0));
+const nuovoCanale = () => b64(crypto.getRandomValues(new Uint8Array(16))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const sha = t => crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)).then(b=>new Uint8Array(b));
+async function apriCanale(k){
+  const [n, c] = await Promise.all([sha("nome:"+k), sha("chiave:"+k)]);
+  return {url:SERVIZIO+"/asinuccio-"+[...n.slice(0,16)].map(x=>x.toString(16).padStart(2,"0")).join(""),
+    chiave:await crypto.subtle.importKey("raw", c, "AES-GCM", false, ["encrypt","decrypt"])};
+}
+// Chi tiene il tavolo: manda solo dopo il primo invito e solo se la classifica è cambiata (o se la copia sul servizio, che dura 12 ore, invecchia).
+let mandando = false, mandaTimer = null, mandaKo = false;
+const classificaBreve = () => JSON.stringify([S.history.length, Object.values(totals()).map(o=>[o.name, o.ci, o.sum]).sort((a,b)=>b[2]-a[2])]);
+async function pubblica(){
+  if(OSPITE || !S.invitato || !S.canale || mandando) return;
+  const k = S.canale, c = classificaBreve(), p = S.pubblicato;
+  if(p && p.k===k && p.c===c && Date.now()-p.t<6*3600e3){ if(mandaKo){ mandaKo = false; render(); } return; }
+  mandando = true; clearTimeout(mandaTimer); let ok = false;
+  try{
+    const can = await apriCanale(k), iv = crypto.getRandomValues(new Uint8Array(12)), t = Date.now();
+    const cif = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM", iv}, can.chiave, new TextEncoder().encode(JSON.stringify([t, ...JSON.parse(c)]))));
+    const ris = await fetch(can.url, {method:"POST", body:b64(iv)+"."+b64(cif)});
+    ok = ris.ok; if(ok){ S.pubblicato = {k, c, t}; save(); }
+  }catch(e){}
+  mandando = false;
+  if(mandaKo===ok){ mandaKo = !ok; render(); }
+  if(!ok) mandaTimer = setTimeout(pubblica, 20000);
+  else if(c!==classificaBreve() || k!==S.canale) pubblica(); // cambiata mentre partiva
+}
+// Ospite: resta in ascolto; a ogni collegamento arriva subito l'ultima classifica mandata.
+let ascolto = null, ascoltoOk = false, ascoltoTimer = null;
+async function ascolta(){
+  if(!OSPITE || !S.canale) return;
+  clearTimeout(ascoltoTimer); if(ascolto){ ascolto.close(); ascolto = null; }
+  let can; try{ can = await apriCanale(S.canale); }catch(e){ return; }
+  if(ascolto) return;
+  const es = ascolto = new EventSource(can.url+"/sse?since=latest");
+  es.onopen = ()=>{ ascoltoOk = true; mostraLive(); };
+  es.onerror = ()=>{ if(es!==ascolto) return; ascoltoOk = false; mostraLive(); if(es.readyState===2) ascoltoTimer = setTimeout(ascolta, 20000); };
+  es.onmessage = async ev=>{
+    try{
+      const [iv, cif] = JSON.parse(ev.data).message.split(".").map(deB64);
+      const [t, mani, righe] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, can.chiave, cif)));
+      if(S.live && S.live.t>=t) return; // più vecchia di quella che ho
+      S.live = {t, mani, righe:righe.map(([n,c,v])=>({name:String(n).slice(0,24), ci:c|0, sum:v|0}))};
+      save(); mostraLive();
+    }catch(e){} // messaggio non nostro
+  };
+}
+function renderLive(){
+  const l = S.live, mani = l ? l.mani : 0;
+  return `<div class="riga"><h2>Classifica</h2><span class="small muted">${mani ? (mani===1 ? "dopo 1 mano" : "dopo "+mani+" mani") : ""}</span></div>
+    ${mani ? `<div class="bars">${barre(l.righe)}</div>` : `<p class="small muted">Comparirà qui appena viene chiusa la prima mano.</p>`}
+    <p class="small muted">${ascoltoOk ? "Si aggiorna da sola a ogni mano chiusa." : "Non collegata: riprovo da sola. Serve internet."}</p>`;
+}
+function mostraLive(){ const el = document.getElementById("live"); if(el) el.innerHTML = renderLive(); }
 const avvisi = () => (memoriaKo ? `<div class="avviso" role="alert"><b>Attenzione: qui i dati non si salvano.</b> Se chiudi, perdi tutto. Apri il link in Safari o Chrome, non in navigazione privata.</div>` : "")
   + (invitoRotto ? `<div class="avviso" role="alert"><b>QR non valido.</b> Inquadralo di nuovo dal telefono di chi tiene il tavolo. Questa è la tua app, separata dal tavolo.</div>` : "");
 function touch(){ S.sample = false; }
@@ -3084,9 +3144,10 @@ function renderAsk(){
 function renderMano(){
   const c = calc(), tr = transfers(c);
   let h = `<div class="top"><h1>Asinuccio</h1><span class="tag">${OSPITE ? "Ospite al tavolo" : "Mano "+(S.history.length+1)}</span></div>` + avvisi();
-  if(OSPITE) h += `<div class="banner">Segna le accuse e guarda chi paga chi. Quello che tocchi resta sul tuo telefono: la classifica la tiene chi ha il QR.</div>`;
+  if(OSPITE) h += `<div class="banner">Segna le accuse e guarda chi paga chi. In fondo c'è la classifica della serata. Quello che tocchi resta sul tuo telefono.</div>`;
   if(S.sample) h += `<div class="banner"><b>Esempio caricato.</b> Tocca <b>Azzera accuse</b> per iniziare una mano vera.</div>`;
   h += `<div class="btn-row azioni"><button class="btn primary" data-act="chk-open" aria-haspopup="dialog">🃏 Che accuse ho?</button>${OSPITE ? "" : `<button class="btn" data-act="invita" aria-haspopup="dialog">📲 Invita</button>`}</div>`;
+  if(!OSPITE && mandaKo) h += `<div class="banner">Gli ospiti non vedono ancora l'ultima classifica: manca il collegamento. Riprovo da sola.</div>`;
   if(!OSPITE && invitoVecchio()) h += `<div class="banner">Hai cambiato giocatori o valori dall'ultimo invito: fai inquadrare di nuovo il QR.</div>`;
   h += renderAsk();
   h += `<section class="card"><h2>Chi paga chi</h2>${payGraph(tr.list, c.A)}
@@ -3096,6 +3157,7 @@ function renderMano(){
     <button class="btn" data-act="clear" ${c.A===0?"disabled":""}>${OSPITE ? "Azzera per la prossima mano" : "Azzera accuse"}</button>
   </div>`;
   if(S.history.length) h += `<div class="btn-row"><button class="btn" data-act="undo" id="undobtn">↩︎ Annulla chiusura mano ${S.history.length}</button></div>`;
+  if(OSPITE) return S.canale ? h + `<section class="card" id="live" aria-live="polite">${renderLive()}</section>` : h;
   h += `<section class="card"><details><summary>Come funziona</summary><div class="body">
     <div class="eq num">ν<sub>i</sub> = n · a<sub>i</sub> − A</div>
     <p><b>n</b> giocatori, <b>a<sub>i</sub></b> valore delle accuse del giocatore <i>i</i>, <b>A</b> valore totale di tutte le accuse.</p>
@@ -3434,17 +3496,20 @@ function astroCondividi(){
   navigator.share({files:[astroFile]}).catch(e=>{ if(e && e.name!=="AbortError") toast("Tieni premuto sull'immagine per inviarla"); });
 }
 
+const dotFor = r => r.ci!==undefined ? `<span class="dot" style="--pc:var(--c${r.ci%NCOL})"></span>` : "";
+function barre(rows){
+  const max = Math.max(1, ...rows.map(r=>Math.abs(r.sum)));
+  return rows.map(r=>`<div class="bar-row">
+      <span class="nm">${dotFor(r)}<span class="nt">${esc(r.name)}</span></span>
+      <div class="track" role="img" aria-label="${esc(r.name)} ${eur(r.sum,true)}"><div class="fill ${r.sum>0?"gain":"loss"}" style="width:${Math.abs(r.sum)/max*50}%"></div></div>
+      <b class="num ${r.sum>0?"gain-t":r.sum<0?"loss-t":""}">${eur(r.sum,true)}</b></div>`).join("");
+}
 function renderClassifica(){
   const tot = totals();
   const rows = Object.entries(tot).map(([id,o])=>({id,...o})).sort((a,b)=>b.sum-a.sum);
-  const max = Math.max(1, ...rows.map(r=>Math.abs(r.sum)));
-  const dotFor = r => r.ci!==undefined ? `<span class="dot" style="--pc:var(--c${r.ci%NCOL})"></span>` : "";
   let h = `<div class="top"><h1>Classifica</h1><span class="tag">${S.history.length} ${S.history.length===1?"mano":"mani"}</span></div>`;
   h += `<section class="card"><h2>Saldo complessivo</h2>
-    <div class="bars">${rows.map(r=>`<div class="bar-row">
-      <span class="nm">${dotFor(r)}<span class="nt">${esc(r.name)}</span></span>
-      <div class="track" role="img" aria-label="${esc(r.name)} ${eur(r.sum,true)}"><div class="fill ${r.sum>0?"gain":"loss"}" style="width:${Math.abs(r.sum)/max*50}%"></div></div>
-      <b class="num ${r.sum>0?"gain-t":r.sum<0?"loss-t":""}">${eur(r.sum,true)}</b></div>`).join("")}</div>
+    <div class="bars">${barre(rows)}</div>
     ${S.history.length===0 ? `<p class="muted small">Ancora nessuna mano salvata. Chiudi una mano dalla scheda Mano per vedere saldi e statistiche accumularsi.</p>`:""}
   </section>`;
   if(!S.history.length) return h;
@@ -3542,17 +3607,19 @@ function renderImpostazioni(){
     ${gone().length ? `<p class="small muted">Usciti dal tavolo: tocca per farli rientrare con il loro punteggio.</p><div class="btn-row">${byName(gone()).map(p=>`<button class="btn" data-act="back" data-pid="${p.id}">↩ Rimetti ${esc(p.name)}</button>`).join("")}</div>` : ""}
     <p class="small muted">Servono almeno 2 giocatori. Chi esce resta nella classifica con i suoi saldi.</p></section>`;
   h += `<section class="card"><h2>Dati</h2>
-    <p class="small muted">Tutto è salvato solo su questo telefono. Apri l'app sempre dallo stesso posto: l'icona nella schermata Home e il browser hanno dati separati.</p>
+    <p class="small muted">Le partite sono salvate su questo telefono. Se inviti qualcuno, la classifica passa anche da internet, cifrata. Apri l'app sempre dallo stesso posto: l'icona nella schermata Home e il browser hanno dati separati.</p>
     <button class="btn danger" data-act="reset" id="resetbtn">Azzera tutto e ricomincia</button></section>`;
   return h;
 }
 
 function render(){
+  if(!OSPITE && !S.canale) S.canale = nuovoCanale(); // anche dopo Azzera tutto: tavolo nuovo, canale nuovo
   const app = document.getElementById("app");
   const y = window.scrollY;
   app.innerHTML = S.tab==="mano" ? renderMano() : S.tab==="classifica" ? renderClassifica() : S.tab==="guida" ? renderGuida() : renderImpostazioni();
   renderTabs(); if(save()){ render(); return; } // l'avviso di memoria è cambiato: si ridisegna
   window.scrollTo(0, y);
+  pubblica();
 }
 
 /* ---------- Che accuse ho? ---------- */
@@ -3843,7 +3910,9 @@ render();
 window.addEventListener("hashchange", ()=>location.reload()); // nuovo QR nella stessa scheda
 window.addEventListener("storage", e=>{ if(e.key===KEY) riallinea(); });
 window.addEventListener("pageshow", riallinea);
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden) riallinea(); });
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden){ riallinea(); pubblica(); ascolta(); } }); // iPhone chiude i collegamenti in secondo piano
+window.addEventListener("online", ()=>{ pubblica(); ascolta(); });
+ascolta();
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 </script>
 </body>
