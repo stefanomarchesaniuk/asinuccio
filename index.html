@@ -372,6 +372,13 @@ nav button[aria-current="page"]{color:var(--accent)}
 .tavolo .sedia{touch-action:manipulation}
 .tavolo [data-drag^="moneta"], .fantasma{touch-action:none}
 .sedia.fuori{opacity:.5}
+.sedia.croce{border-style:dashed; border-color:var(--pc); background:color-mix(in srgb, var(--pc) 7%, var(--surface))}
+.sedia.croce.has{border-style:solid}
+.presi.cr{bottom:-21px; pointer-events:none}
+.incrocio{width:29px; height:29px; border-radius:50%; background:var(--surface); border:1.5px solid var(--pc); display:flex; align-items:center; justify-content:center; pointer-events:none}
+.incrocio svg{width:19px; height:19px; display:block}
+.incrocio rect{fill:var(--surface); stroke:var(--pc); stroke-width:1.8} .incrocio .dietro,.incrocio path{fill:var(--pc)}
+.leg .incrocio{--pc:var(--accent); display:inline-flex; width:24px; height:24px; vertical-align:middle} .leg .incrocio svg{width:16px; height:16px; stroke:none}
 .segno{position:absolute; top:-9px; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; pointer-events:none; box-shadow:0 0 0 2px var(--surface)}
 .segno svg, .leg svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
 .segno.da{left:-5px; background:var(--accent); color:var(--accent-ink)}
@@ -2791,8 +2798,16 @@ function blankState(){
 // I posti a tavola sono l'ordine dei giocatori: il primo sta in basso, poi in senso antiorario.
 function daStefano(l){ const i = l.findIndex(p=>normName(p.name)==="stefano"); return i>0 ? l.slice(i).concat(l.slice(0,i)) : l; }
 // Mano in corso: chi gioca (id) e chi ha vinto le tre basi. Gli asini si ricavano da qui.
-const nuovaPresa = () => ({gioca:[], basi:[null,null,null]});
+// incrocia = chi ha messo le carte a croce: non gioca ma può accusare (non è obbligato: l'accusa può scadere).
+const nuovaPresa = () => ({gioca:[], incrocia:[], basi:[null,null,null]});
 const presa = () => S.presa || (S.presa = nuovaPresa());
+const incrociano = () => presa().incrocia || (presa().incrocia = []);
+// Mani senza questo dato: chi ha accusato senza giocare aveva per forza incrociato. Chi usa l'app solo per le accuse non segna nessuno.
+const ricavaIncroci = (gioca, accuse, maz) => maz || gioca.length ? Object.keys(accuse||{}).filter(id=>accuse[id].length && !gioca.includes(id)) : [];
+function conIncroci(o){ if(o.presa && !o.presa.incrocia) o.presa.incrocia = ricavaIncroci(o.presa.gioca, o.accuse, o.mazziere); }
+// Accusa solo chi ha giocato o incrociato. Ospiti e chi usa l'app solo per le accuse non hanno questo dato: possono tutti.
+const soloAccuse = () => OSPITE || (!S.mazziere && !presa().gioca.length && !incrociano().length);
+const puoAccusare = id => soloAccuse() || presa().gioca.includes(id) || incrociano().includes(id) || (S.accuse[id]||[]).length>0;
 const basiComplete = () => presa().basi.every(Boolean);
 const presaSegnata = () => presa().basi.some(Boolean);
 const asini = () => basiComplete() ? presa().gioca.filter(id=>!presa().basi.includes(id)) : [];
@@ -2806,6 +2821,7 @@ function fisse(o){
   o.presets = DEFAULT_PRESETS.map(d=>{ const x = o.presets.find(p=>p.id===d.id); return {...d, cents: x && x.cents>0 ? x.cents : d.cents}; });
   migra(o); ricalcola(o); migraPresa(o);
   for(const k in o.accuse) o.accuse[k] = o.accuse[k].flatMap(e=>{ const p = o.presets.find(x=>x.id===e.presetId); return p ? [{presetId:p.id, label:p.label, cents:p.cents}] : []; });
+  conIncroci(o);
   return o;
 }
 let OSPITE = false, KEY = CASA, invitoRotto = false;
@@ -3289,7 +3305,7 @@ const dopoDi = id => S.players[(posto(id)+1) % S.players.length].id; // i posti 
 function manoDelGiro(){ const n = S.players.length, a = posto(S.mazziere), b = posto(S.giroDa); return a<0 || b<0 ? 0 : (a-b+n)%n+1; }
 function daiBase(k, pid){
   const x = presa(); let msg = "";
-  if(!x.gioca.includes(pid)){ x.gioca.push(pid); msg = pname(pid)+" non era tra chi gioca: aggiunto"; }
+  if(!x.gioca.includes(pid)){ x.gioca.push(pid); msg = pname(pid)+(incrociano().includes(pid) ? " incrociava: ora gioca" : " non era tra chi gioca: aggiunto"); x.incrocia = incrociano().filter(v=>v!==pid); }
   x.basi[k] = pid; delete x.sola;
   if(basiComplete()){ S.passo = "accuse"; const a = asini(); msg = a.length ? "🫏 "+elenco(a.map(pname)) : "Nessun asino"; }
   return msg;
@@ -3297,7 +3313,7 @@ function daiBase(k, pid){
 // Record di una mano, chiusa o in corso. Con il mazziere segnato le basi le paga lui.
 function recordMano(){
   const c = calc(), x = presa(), as = asini(), terza = x.basi[2], maz = S.mazziere && posto(S.mazziere)>=0 ? S.mazziere : null;
-  return { data:giorno(new Date()), time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), val:{base:S.base, custom:{...S.custom}, basi:[...S.basi], asino:S.asino}, A:c.A, basi:[...x.basi], asini:as, gioca:[...x.gioca],
+  return { data:giorno(new Date()), time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), val:{base:S.base, custom:{...S.custom}, basi:[...S.basi], asino:S.asino}, A:c.A, basi:[...x.basi], asini:as, gioca:[...x.gioca], incrocia:[...incrociano()],
     ...(maz ? {maz, giroDa:S.giroDa, giro:S.giro, mano:manoDelGiro()} : {}),
     players:S.players.map(p=>{ const nb = [0,1,2].filter(k=>x.basi[k]===p.id), io = as.includes(p.id) ? 1 : 0;
       return {id:p.id,name:p.name,ci:p.ci,nu:c.nu[p.id],a:c.a[p.id],acc:(S.accuse[p.id]||[]).map(e=>e.label), nb:nb.map(k=>k+1), b:nb.reduce((t,k)=>t+S.basi[k],0), as:io,
@@ -3311,7 +3327,7 @@ const conCorso = () => { const r = manoInCorso(); return r ? S.history.concat(r)
 // S.indietro / S.avanti: [{s: fotografia del tavolo prima (o dopo) del passo, l: cosa, r: mano chiusa da rimettere, chiusa}]. Nomi, posti e valori non c'entrano.
 const FOTO = ["accuse","paid","presa","passo","mazziere","giroDa","giro","ultimi"], MAX_PASSI = 150;
 const foto = () => JSON.parse(JSON.stringify(Object.fromEntries(FOTO.map(k=>[k, S[k]===undefined ? null : S[k]]))));
-function rimetti(f){ FOTO.forEach(k=>{ S[k] = f[k]; }); S.accuse = S.accuse||{}; S.paid = S.paid||{}; ricalcola(S); if(selP && passo()!=="accuse") selP = null; }
+function rimetti(f){ FOTO.forEach(k=>{ S[k] = f[k]; }); S.accuse = S.accuse||{}; S.paid = S.paid||{}; conIncroci(S); ricalcola(S); if(selP && passo()!=="accuse") selP = null; }
 const senzaPasso = f => JSON.stringify({...f, passo:0});
 function azione(l, fn, chiusa){ // l = testo, o funzione che lo calcola dopo
   const s = foto(), r = fn(); touch();
@@ -3338,7 +3354,7 @@ function avanti(){
 // Chi esce dal tavolo: via dalla mano; se dava le carte o apriva il giro, tocca al successivo.
 function togliDalTavolo(pid){
   const nx = dopoDi(pid), x = presa();
-  x.basi = x.basi.map(v=>v===pid ? null : v); x.gioca = x.gioca.filter(v=>v!==pid);
+  x.basi = x.basi.map(v=>v===pid ? null : v); x.gioca = x.gioca.filter(v=>v!==pid); x.incrocia = incrociano().filter(v=>v!==pid);
   if(S.mazziere===pid) S.mazziere = nx;
   if(S.giroDa===pid) S.giroDa = nx;
   S.ultimi = null; scordaPassi();
@@ -3409,6 +3425,7 @@ document.addEventListener("pointercancel", fineTrascina);
 function assegna(k, pid){ const m = azione((k+1)+"ª base a "+pname(pid), ()=>daiBase(k, pid)); render(); if(m) toast(m); }
 function togliBase(k){ const di = presa().basi[k]; if(!di) return; azione("tolta la "+(k+1)+"ª base a "+pname(di), ()=>{ presa().basi[k] = null; S.passo = "basi"; }); render(); }
 const SVG_CARTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="11" height="15" rx="2"/><path d="M6 7.500L4.500 8a1.500 1.500 0 0 0-1 1.900l3 9.600a1.500 1.500 0 0 0 1.900 1l2.600-.8"/></svg>`;
+const SVG_INCROCIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="dietro" x="1" y="7" width="22" height="10" rx="1.500"/><rect x="7" y="1" width="10" height="22" rx="1.500"/><path d="M12 8.500l2.800 3.500-2.800 3.500-2.800-3.500z"/></svg>`;
 const SVG_VIA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4.500h12l-3 4 3 4H6"/></svg>`;
 function segniTavolo(i){ // angolo sinistro: chi dà le carte; angolo destro: dove è iniziato il giro
   const t = OSPITE ? (S.live && S.live.tav) : [S.mazziere ? S.giro : 0, 0, posto(S.mazziere), posto(S.giroDa)];
@@ -3422,21 +3439,24 @@ function esitiBasi(){
   return `<div class="esiti">${chi.map(id=>`<span class="k">${[0,1,2].filter(k=>x.basi[k]===id).map(k=>`<span class="moneta">${k+1}ª</span>`).join("")}</span><span>${esc(pname(id))}</span>`).join("")}${!as.length ? "" : as.length>3 ? `<span class="tanti">${ciuccio}<span>${nomi}</span></span>` : `<span class="k">${ciuccio}</span><span>${nomi}</span>`}</div>`;
 }
 function centroTavolo(ps){
-  const x = presa(), n = x.gioca.length, sotto = t => `<span class="small muted">${t}</span>`;
+  const x = presa(), n = x.gioca.length, cr = incrociano(), sotto = t => `<span class="small muted">${t}</span>`;
   if(ps==="mazziere") return S.mazziere ? `<b>Dà le carte ${esc(pname(S.mazziere))}</b>${sotto("Se è sbagliato, tocca chi le dà davvero")}<button class="btn primary" data-act="avanti-passo">Avanti</button>` : `<b>Chi dà le carte per primo?</b>${sotto("Mette le basi e apre il giro")}`;
-  if(ps==="gioca") return `<b>Chi gioca?</b>${sotto(n ? (n===1 ? "1 giocatore: prende tutte le basi" : n+" giocatori") : "Tocca chi partecipa alle prese")}<button class="btn ${n?"primary":""}" data-act="avanti-passo">${n ? "Avanti" : "Nessuno gioca"}</button>`;
+  if(ps==="gioca"){
+    const quanti = n===1 ? "1 giocatore: prende tutte le basi" : n ? n+" giocatori" : cr.length ? "Nessuno gioca" : "Un tocco: gioca. Due: incrocia";
+    return `<b>Chi gioca?</b>${sotto(quanti+(cr.length ? "<br>"+(cr.length===1 ? "Incrocia "+esc(pname(cr[0])) : cr.length+" incrociano") : ""))}<button class="btn ${n||cr.length?"primary":""}" data-act="avanti-passo">${n||cr.length ? "Avanti" : "Nessuno gioca"}</button>`; }
   if(ps==="basi"){ const k = x.basi.indexOf(null);
     return `<div class="monete">${[0,1,2].map(k=>x.basi[k] ? `<span class="moneta m${k} via" aria-hidden="true">${k+1}ª</span>` : moneta(k)).join("")}</div>${k<0 ? `<button class="btn primary" data-act="avanti-passo">Avanti</button>` : sotto(`Tocca chi ha preso la <b>${k+1}ª</b>, o trascina la moneta`)}`; }
-  return sotto("Tocca chi ha accusato")+(OSPITE ? "" : esitiBasi());
+  return sotto(S.players.some(p=>puoAccusare(p.id)) ? "Tocca chi ha accusato" : "Nessuno può accusare: segna prima chi gioca o incrocia")+(OSPITE ? "" : esitiBasi());
 }
 function renderTavolo(){
-  const ps = passo(), x = presa(), as = asini(), sel = ps==="accuse" ? S.players.find(p=>p.id===selP) : null;
+  const ps = passo(), x = presa(), as = asini(), sel = ps==="accuse" ? S.players.find(p=>p.id===selP && puoAccusare(p.id)) : null;
   const sedia = (p, i) => {
-    const acc = ps==="accuse" ? S.accuse[p.id]||[] : [], gioca = x.gioca.includes(p.id), mie = [0,1,2].filter(k=>x.basi[k]===p.id), asino = as.includes(p.id);
+    const acc = ps==="accuse" ? S.accuse[p.id]||[] : [], gioca = x.gioca.includes(p.id), mie = [0,1,2].filter(k=>x.basi[k]===p.id), asino = as.includes(p.id), croce = ps!=="mazziere" && incrociano().includes(p.id);
+    const fuori = ps==="basi" ? !gioca : ps==="accuse" && !puoAccusare(p.id), stato = gioca ? "gioca" : croce ? "incrocia" : "non gioca";
     const su = ps==="accuse" ? acc.length : ps==="mazziere" ? S.mazziere===p.id : gioca;
-    const attr = ps==="accuse" ? `data-act="selp" aria-expanded="${selP===p.id}"` : ps==="gioca" ? `data-act="t-gioca" aria-pressed="${gioca}"` : ps==="basi" ? `data-act="t-base"` : `data-act="t-mazziere" aria-pressed="${!!su}"`;
-    return `<button class="sedia ${su?"has":""} ${ps==="basi" && !gioca?"fuori":""} ${ps==="accuse" && selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-pid="${p.id}" ${attr}><span class="dot"></span>${nomeSedia(p)}${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>
-      ${ps==="basi" && (mie.length || asino) ? `<span class="presi">${mie.map(k=>`<button class="moneta" data-act="t-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la ${k+1}ª base a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<span class="somaro" role="img" aria-label="Asino">🫏</span>`:""}</span>` : ""}${segniTavolo(i)}`; };
+    const attr = ps==="accuse" ? `data-act="selp" aria-expanded="${selP===p.id}" ${fuori?`aria-disabled="true"`:""}` : ps==="gioca" ? `data-act="t-gioca" aria-label="${esc(p.name)}: ${stato}"` : ps==="basi" ? `data-act="t-base"` : `data-act="t-mazziere" aria-pressed="${!!su}"`;
+    return `<button class="sedia ${su?"has":""} ${fuori?"fuori":""} ${croce?"croce":""} ${ps==="accuse" && selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-pid="${p.id}" ${attr}><span class="dot"></span>${nomeSedia(p)}${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>
+      ${ps==="basi" && (mie.length || asino) ? `<span class="presi">${mie.map(k=>`<button class="moneta" data-act="t-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la ${k+1}ª base a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<span class="somaro" role="img" aria-label="Asino">🫏</span>`:""}</span>` : croce ? `<span class="presi cr" style="--pc:${col(p)}"><span class="incrocio" role="img" aria-label="Incrocia">${SVG_INCROCIO}</span></span>` : ""}${segniTavolo(i)}`; };
   let h = `<section class="card ask">${OSPITE ? `<h2>Chi ha accusato?</h2>` : `<div class="passi" role="group" aria-label="Passi della mano">${PASSI.filter(([k])=>k!=="mazziere" || primaMano()).map(([k,l])=>`<button data-act="passo" data-k="${k}" ${ps===k?'aria-current="step"':""}>${l}</button>`).join("")}</div>`}
     ${tavolo(altezzaTavolo(), sedia, centroTavolo(ps))}`;
   if(sel) h += `<div class="editor" style="--pc:${col(sel)}"><p class="small"><b>${esc(sel.name)}</b>: tocca un'accusa per metterla o toglierla</p>
@@ -3468,7 +3488,8 @@ function renderMano(){
     ${tr.exact ? "" : `<p class="small muted">Con più di 16 giocatori i pagamenti potrebbero non essere il minimo possibile.</p>`}</section>`; });
   if(OSPITE) return h + `<button class="btn" data-act="clear" ${c.A===0?"disabled":""}>Azzera per la prossima mano</button>`;
   h += `<section class="card"><details><summary>Come funziona</summary><div class="body">
-    <p><b>La mano.</b> Scegli chi dà le carte (solo la prima volta), tocca chi gioca, poi chi prende la 1ª, la 2ª e la 3ª base. Chi ha giocato senza prendere diventa asino 🫏 da solo, e si passa alle accuse. I tasti sopra il cerchio servono per tornare su un passo.</p>
+    <p><b>La mano.</b> Scegli chi dà le carte (solo la prima volta), tocca chi gioca (due tocchi se incrocia <span class="leg"><span class="incrocio">${SVG_INCROCIO}</span></span>, tre se lascia), poi chi prende la 1ª, la 2ª e la 3ª base. Chi ha giocato senza prendere diventa asino 🫏 da solo, e si passa alle accuse. I tasti sopra il cerchio servono per tornare su un passo.</p>
+    <p><b>Chi accusa.</b> Solo chi ha giocato o incrociato. Chi incrocia non deve per forza accusare: l'accusa può scadere.</p>
     <p><b>Il giro.</b> <span class="leg">${SVG_CARTE}</span> è chi dà le carte, <span class="leg via">${SVG_VIA}</span> dove è iniziato il giro. Dopo <b>Chiudi mano</b> le carte passano al successivo, in senso antiorario.</p>
     <p><b>Le frecce.</b> Annullano e rifanno un passo alla volta, anche la chiusura di una mano. La classifica conta già la mano in corso, quindi segue ogni passo.</p>
     <p><b>Basi e asini</b> si pagano in monete e non sono nel grafo. In classifica le basi le paga chi dà le carte; ogni asino paga chi ha preso la 3ª base.</p>
@@ -3882,7 +3903,7 @@ function datiSerata(x){
   return JSON.stringify({app:"Asinuccio", formato:3, serata:x.id, importi:"centesimi di euro",
     valori:x.valori,
     classifica:Object.entries(tot).filter(([id])=>ids.has(id)).map(([id,o])=>({giocatore:o.name, saldo_cent:o.sum, accuse_cent:o.acc, basi_cent:o.basi, asini_cent:o.asini, volte_asino:o.nAsino, basi_vinte:o.nBasi})).sort((a,b)=>b.saldo_cent-a.saldo_cent),
-    mani:x.mani.map((r,i)=>({mano:i+1, giro:r.giro||null, mano_del_giro:r.mano||null, da_le_carte:(r.players.find(p=>p.id===r.maz)||{}).name||null, giocano:r.gioca ? r.gioca.map(id=>(r.players.find(p=>p.id===id)||{}).name) : null, data:r.data||"", ora:r.time, totale_accuse_cent:r.A, valori:r.val||null,
+    mani:x.mani.map((r,i)=>({mano:i+1, giro:r.giro||null, mano_del_giro:r.mano||null, da_le_carte:(r.players.find(p=>p.id===r.maz)||{}).name||null, giocano:r.gioca ? r.gioca.map(id=>(r.players.find(p=>p.id===id)||{}).name) : null, incrociano:r.incrocia ? r.incrocia.map(id=>(r.players.find(p=>p.id===id)||{}).name) : null, data:r.data||"", ora:r.time, totale_accuse_cent:r.A, valori:r.val||null,
       basi:(r.basi||[]).map(id=>(r.players.find(p=>p.id===id)||{}).name||null), asini:(r.asini||[]).map(id=>(r.players.find(p=>p.id===id)||{}).name),
       giocatori:r.players.map(p=>({giocatore:p.name, accuse:p.acc||[], valore_accuse_cent:p.a, saldo_cent:p.nu, incasso_basi_cent:p.b||0, asino:!!p.as, saldo_asini_cent:p.an||0}))}))
   }, null, 1);
@@ -4208,9 +4229,10 @@ function riapriMano(){
   S.accuse = {}; S.paid = {}; S.ultimi = null; selP = null; S.sample = false;
   S.presa = {gioca:(r.gioca||[...new Set((r.basi||[]).filter(Boolean).concat(r.asini||[]))]).slice(), basi:(r.basi||[null,null,null]).slice()};
   if(r.maz){ S.mazziere = r.maz; S.giroDa = r.giroDa; S.giro = r.giro; }
-  S.passo = "accuse";
+  S.passo = "accuse"; if(r.incrocia) S.presa.incrocia = r.incrocia.slice();
   for(const p of r.players){ const l = (p.acc||[]).map(lab=>attive().find(q=>q.label===lab)).filter(Boolean);
     if(l.length) S.accuse[p.id] = l.map(q=>({presetId:q.id, label:q.label, cents:q.cents})); }
+  conIncroci(S);
   S.avanti = cambiato ? [] : (S.avanti||[]).concat({s, l:"chiusura mano "+(S.history.length+1), r});
   S.tab = "mano"; render();
   toast(cambiato ? "Mano riaperta, con i giocatori di quella mano" : "Mano riaperta: correggi e richiudi");
@@ -4260,7 +4282,8 @@ document.addEventListener("click", ev=>{
   if(a==="impsel"){ impSel = el.dataset.s; render(); return; }
   if(a==="tab"){ S.tab = el.dataset.tab; window.scrollTo(0,0); render(); return; }
   if(a==="guidesel"){ guideSel = el.dataset.g; window.scrollTo(0,0); render(); window.scrollTo(0,0); return; }
-  if(a==="selp"){ selP = selP===pid ? null : pid; render(); const b = document.getElementById("sel-"+pid); if(b) b.focus({preventScroll:true});
+  if(a==="selp"){ if(!puoAccusare(pid)){ toast(pname(pid)+" non ha giocato né incrociato: segnalo in Chi gioca"); return; }
+    selP = selP===pid ? null : pid; render(); const b = document.getElementById("sel-"+pid); if(b) b.focus({preventScroll:true});
     const ed = selP && document.querySelector(".editor"); if(ed) ed.scrollIntoView({block:"nearest"}); return; }
   if(a==="posto"){ if(postoScelto && postoScelto!==pid){ scambiaPosti(postoScelto, pid); postoScelto = null; } else postoScelto = postoScelto===pid ? null : pid; render(); return; }
   if(a==="indietro"){ indietro(); return; }
@@ -4276,11 +4299,15 @@ document.addEventListener("click", ev=>{
   if(a==="t-mazziere"){ const primo = primaMano(); // finché non è chiusa una mano, chi dà le carte apre anche il giro
     azione("dà le carte "+pname(pid), ()=>{ S.mazziere = pid; if(primo){ S.giroDa = pid; S.giro = 1; } S.passo = "gioca"; });
     render(); return; }
-  if(a==="t-gioca"){ const x = presa(), c = x.gioca.includes(pid);
-    azione(pname(pid)+(c ? " non gioca" : " gioca"), ()=>{
+  if(a==="t-gioca"){ const x = presa(), era = x.gioca.includes(pid) ? "gioca" : incrociano().includes(pid) ? "incrocia" : ""; // un tocco: gioca; due: incrocia; tre: lascia
+    const perse = era==="incrocia" && (S.accuse[pid]||[]).length>0;
+    azione(pname(pid)+(era==="gioca" ? " incrocia" : era ? " lascia" : " gioca"), ()=>{
       if(x.sola){ x.basi = [null,null,null]; delete x.sola; }
-      x.gioca = c ? x.gioca.filter(v=>v!==pid) : x.gioca.concat(pid);
-      if(c) x.basi = x.basi.map(v=>v===pid ? null : v); });
+      x.gioca = x.gioca.filter(v=>v!==pid); x.incrocia = incrociano().filter(v=>v!==pid);
+      if(!era) x.gioca.push(pid); else x.basi = x.basi.map(v=>v===pid ? null : v);
+      if(era==="gioca") x.incrocia.push(pid);
+      if(perse) S.accuse = {...S.accuse, [pid]:[]}; });
+    if(perse) toast(pname(pid)+" lascia: tolta anche la sua accusa");
     render(); return; }
   if(a==="t-togli"){ togliBase(+el.dataset.k); return; }
   if(a==="b-togli"){ toast("Tocca il nome di chi ha preso, o trascina la moneta su di lui"); return; }
