@@ -3207,7 +3207,7 @@ function renderGuida(){
   return `<div class="top"><h1>Guida ad Asinuccio</h1></div><div class="btn-row">${b("easy","Per chi inizia")}${b("full","Guida completa")}</div>` + videoGuida() + pagineGuida() + `<button class="btn primary" data-act="tab" data-tab="mano">← Torna alla mano</button>`;
 }
 function renderTabs(){
-  const items = [["mano","Mano"],["guida","Guida"],["classifica","Classifica"],["impostazioni",OSPITE ? "Valori" : "Impostazioni"]].filter(([k])=>!OSPITE || k!=="classifica");
+  const items = [["mano","Mano"],["classifica","Classifica"],["guida","Guida"],["impostazioni",OSPITE ? "Valori" : "Impostazioni"]].filter(([k])=>!OSPITE || k!=="classifica");
   const nav = document.getElementById("tabs"); nav.style.gridTemplateColumns = `repeat(${items.length},1fr)`; const h = items.map(([k,l]) =>
     `<button data-act="tab" data-tab="${k}" ${S.tab===k?'aria-current="page"':''}>${ICONS[k]}<span>${l}</span></button>`).join("");
   if(nav.dataset.h !== h){ nav.innerHTML = h; nav.dataset.h = h; } // non ricreare i tasti mentre si tocca
