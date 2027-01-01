@@ -11,18 +11,23 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 ## Classifica in diretta
 - Solo per gli ospiti, nella scheda Mano tra "Che accuse ho?" e "Chi ha accusato?" (`renderLive()`, `#live`); a loro "Come funziona" non compare.
 - `S.canale` = chiave casuale, ottavo elemento dell'invito. Da lì nome del canale e chiave AES-GCM (`apriCanale()`): i server vedono solo testo cifrato. Azzera tutto = canale nuovo.
-- Trasporto: due server MQTT pubblici (`SERVER`: EMQX e HiveMQ) via WebSocket, con un client minimo (`mqtt()`). `pubblica()` manda a entrambi un messaggio conservato, solo dopo il primo invito e solo se la classifica cambia; basta una conferma. Il messaggio porta anche l'invito corrente: `applicaTavolo()` aggiorna giocatori e valori negli ospiti senza nuovo QR. `ascolta()`/`ricevi()` negli ospiti: vale il messaggio più recente.
+- Trasporto: due server MQTT pubblici (`SERVER`: EMQX e HiveMQ) via WebSocket, con un client minimo (`mqtt()`). `pubblica()` manda a entrambi un messaggio conservato, solo dopo il primo invito e solo se la classifica o il tavolo cambiano (`pubblicaTraPoco()`, a 0,9 s dall'ultimo tocco); basta una conferma. Il messaggio porta anche `tavoloBreve()` (giro, mano, posti di 🃏 e 🚩, mano in corso) e l'invito corrente: `applicaTavolo()` aggiorna giocatori e valori negli ospiti senza nuovo QR. `ascolta()`/`ricevi()` negli ospiti: vale il messaggio più recente.
 - Sono server di prova, senza garanzie: se non rispondono c'è un avviso e si riprova ogni 20 secondi; le mani restano comunque salvate sul telefono.
 - ntfy.sh non va usato: dal 16 dicembre 2026 blocca gli invii dalle pagine web di altri siti.
 
 ## Tavolo, basi e asini
 - L'ordine di `S.players` = posti a tavola: indice 0 in basso, poi antiorario (`postiTavolo()`, `tavolo()`). `daStefano()` mette Stefano in basso una volta sola (`S.posti`). Riordino in Impostazioni (`renderPosti()`, scambio con trascinamento o due tocchi).
-- Mano in corso: `S.presa = {basi:[id|null x3], asini:[id]}`; schermata `renderBasi()` in `#basi`, azioni `b-*`, trascinamento con `data-drag` / `data-seat`. Solo chi tiene il tavolo.
-- Alla chiusura, per giocatore: `nb` (basi vinte), `b` (centesimi incassati), `as`, `an` (saldo asini; paga chi ha la 3ª base, se manca vale 0). `nu` resta solo accuse.
-- "Chi paga chi" usa solo le accuse. Classifica, Astro, grafici: `contributi()` = accuse + (b - media b della mano) + an.
-- "Chiudi mano" con meno di 3 basi chiede un secondo tocco.
+- La mano si gioca tutta nel cerchio della scheda Mano (`renderTavolo()`, `centroTavolo()`), in quattro passi, `S.passo`: `mazziere` > `gioca` > `basi` > `accuse`. I tasti sopra il cerchio (`PASSI`) saltano a un passo. Chi salta tutto e va alle accuse usa l'app solo per quelle (mano senza `maz`).
+- `S.presa = {gioca:[id], basi:[id|null x3]}`. Gli asini non si salvano: `asini()` = chi gioca e non ha basi, solo a basi complete. Uno solo in gioco = tutte le basi a lui (`presa.sola`).
+- `S.mazziere` dà le carte e mette le basi, `S.giroDa` ha aperto il giro (🚩), `S.giro` = numero. `dopoDi()` = posto successivo in senso antiorario; `manoDelGiro()` = m di m/N. Si assume che nessuno entri a metà partita; chi viene tolto passa il turno al successivo (`togliDalTavolo()`).
+- Alla chiusura (`chiudiMano()`, `recordMano()`): `maz`, `giroDa`, `giro`, `mano`, `gioca`; per giocatore `nb` (basi vinte), `b` (centesimi incassati), `as`, `an` (saldo asini; paga chi ha la 3ª base). `nu` resta solo accuse.
+- `contributi()` = accuse + basi + asini. Con `maz` le basi le paga tutte il mazziere; nelle mani vecchie senza `maz` il costo è diviso in parti uguali.
+- La classifica segue ogni passo: `totals()` senza argomenti usa `conCorso()` = mani chiuse + mano in corso. Chiudere una mano non sposta i saldi. Grafici e statistiche usano solo `S.history`.
+- Indietro/avanti: `S.indietro` e `S.avanti`, fotografie di `FOTO` (massimo 150). Ogni modifica del tavolo passa da `azione(testo, fn)`; la mano chiusa si sposta fra `S.history` e `S.avanti`. Cambiare giocatori o chiudere la serata svuota le due liste (`scordaPassi()`). Senza passi da annullare, la freccia riapre l'ultima mano (`riapriMano()`).
+- `S.ultimi` = accuse e pagamenti della mano appena chiusa, mostrati da `nelGrafo()` fino alle accuse della mano dopo.
 
 ## Serate
+- "Elimina" (`serata-elimina`) toglie una serata chiusa dal telefono, con due tocchi; i file già salvati su iCloud restano. `tavolo` nella serata serve a riaprirla allo stesso punto del giro.
 - `S.serate` = serate chiuse: `{id (ISO), mani, valori, salvata}`. "Azzera tutto" NON le cancella. Ogni mano ha `data`, `time`, `val` (valori in vigore).
 - "Chiudi serata" archivia, svuota `S.history`, apre l'Astro con "Salva su iCloud" (`navigator.share` di PNG + JSON; una pagina web non può scrivere in iCloud senza un tocco). Cartella indicata all'utente: iCloud Drive/Asinuccio.
 - Testi dell'Astro a rotazione (`gira()`, indice = numero della serata).

@@ -318,6 +318,8 @@ nav button[aria-current="page"]{color:var(--accent)}
 .totale b{font-size:24px; font-family:var(--font-display)}
 .azioni .btn:first-child{flex:1 1 auto}
 .azioni .btn:last-child{flex:1 1 0}
+.azioni .btn{white-space:nowrap; padding:0 12px}
+.azioni .btn:last-child{min-width:max-content}
 /* Effetti */
 .fx{position:fixed; inset:0; z-index:100; pointer-events:none; overflow:hidden}
 .fx canvas{position:absolute; inset:0; width:100%; height:100%}
@@ -354,20 +356,32 @@ nav button[aria-current="page"]{color:var(--accent)}
 .centro{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; width:calc(100% - 156px)}
 .tavolo.fitto .sedia{width:62px; font-size:12px; border-radius:11px}
 .sposta [data-drag]{touch-action:none; cursor:grab}
-/* Basi e asini */
-#basi:empty{display:none}
-#basi{position:fixed; inset:0; z-index:25; background:var(--bg); overflow:auto; overscroll-behavior:contain; padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
-#basi .dentro{max-width:520px; margin:0 auto; display:flex; flex-direction:column; gap:10px}
-#basi [data-drag], .fantasma{touch-action:none}
+/* Mano sul tavolo: passi, segnalini, monete */
+.conta{display:flex; align-items:center; justify-content:space-between; gap:10px}
+.conta h1{font-size:23px}
+.frecce{display:flex; gap:8px; flex:none}
+.frecce button{width:46px; height:44px; border-radius:12px; border:1.5px solid var(--line); background:var(--surface); display:flex; align-items:center; justify-content:center; padding:0}
+.frecce svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
+.frecce button[disabled]{opacity:.35; cursor:not-allowed}
+.passi{display:grid; grid-template-columns:repeat(4,1fr); gap:4px; background:var(--bg); border-radius:12px; padding:4px}
+.passi button{min-height:40px; padding:0 2px; border:0; border-radius:9px; background:transparent; font-size:13px; font-weight:600; color:var(--muted)}
+.passi button[aria-current]{background:var(--accent); color:var(--accent-ink); font-weight:700}
+.tavolo .sedia{touch-action:manipulation}
+.tavolo [data-drag^="moneta"], .fantasma{touch-action:none}
+.sedia.fuori{opacity:.5}
+.segni{position:absolute; left:50%; bottom:-11px; transform:translateX(-50%); display:flex; gap:2px; pointer-events:none}
+.segni span{font-size:15px; line-height:1; background:var(--surface); border:1.5px solid var(--line); border-radius:9px; padding:2px 4px}
+.segni .da{border-color:var(--accent); background:var(--accent-soft)}
+.presi.fermi{pointer-events:none}
+.centro .btn{min-height:44px}
 .monete{display:flex; align-items:center; justify-content:center; gap:4px; min-height:62px}
 .moneta{border-radius:50%; border:2px solid #9a7412; background:radial-gradient(circle at 35% 30%, #ffe9a3, #e3b12f 70%); color:#3d2b00; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; font-weight:800; font-size:11px; padding:0; flex:none; -webkit-user-select:none; user-select:none}
-.moneta.m0{width:60px; height:60px; font-size:13px} .moneta.m1{width:52px; height:52px; font-size:12px} .moneta.m2{width:44px; height:44px}
+.moneta.m0{width:54px; height:54px; font-size:13px} .moneta.m1{width:48px; height:48px; font-size:12px} .moneta.m2{width:42px; height:42px}
 .moneta.via{opacity:.18; border-style:dashed}
-.somaro{width:60px; height:60px; border-radius:50%; border:2px solid #6b5a48; background:#efe6da; color:#222; font-size:30px; display:flex; align-items:center; justify-content:center; padding:0; -webkit-user-select:none; user-select:none}
-.somaro.on{box-shadow:0 0 0 4px var(--loss); border-color:var(--loss)}
+.somaro{border-radius:50%; border:1.5px solid #6b5a48; background:#efe6da; color:#222; display:flex; align-items:center; justify-content:center; padding:0; -webkit-user-select:none; user-select:none}
 .presi{position:absolute; left:50%; top:-15px; transform:translateX(-50%); display:flex; gap:1px}
 .presi .moneta{width:29px; height:29px; font-size:11px; border-width:1.5px}
-.presi .somaro{width:29px; height:29px; font-size:16px; border-width:1.5px}
+.presi .somaro{width:29px; height:29px; font-size:16px}
 .fantasma{position:fixed; z-index:90; transform:translate(-50%,-50%) scale(1.15); pointer-events:none; filter:drop-shadow(0 6px 8px rgba(0,0,0,.4))}
 .fantasma.sedia{width:72px}
 .sedia.sotto, .posto.sotto .sedia{box-shadow:0 0 0 4px var(--accent)}
@@ -381,7 +395,6 @@ nav button[aria-current="page"]{color:var(--accent)}
 <body>
 <main id="app" aria-live="polite"></main>
 <nav aria-label="Sezioni"><div class="in" id="tabs"></div></nav>
-<div id="basi"></div>
 <div id="chk"></div>
 <div id="toast" class="toast" hidden></div>
 
@@ -2768,16 +2781,21 @@ function blankState(){
 }
 // I posti a tavola sono l'ordine dei giocatori: il primo sta in basso, poi in senso antiorario.
 function daStefano(l){ const i = l.findIndex(p=>normName(p.name)==="stefano"); return i>0 ? l.slice(i).concat(l.slice(0,i)) : l; }
-const nuovaPresa = () => ({basi:[null,null,null], asini:[]});
-// Basi e asini della mano in corso (si pagano in monete: non entrano in "Chi paga chi").
+// Mano in corso: chi gioca (id) e chi ha vinto le tre basi. Gli asini si ricavano da qui.
+const nuovaPresa = () => ({gioca:[], basi:[null,null,null]});
 const presa = () => S.presa || (S.presa = nuovaPresa());
-const presaSegnata = () => presa().basi.some(Boolean) || presa().asini.length>0;
-function togliDallaPresa(pid){ const x = presa(); x.basi = x.basi.map(v=>v===pid ? null : v); x.asini = x.asini.filter(v=>v!==pid); }
+const basiComplete = () => presa().basi.every(Boolean);
+const presaSegnata = () => presa().basi.some(Boolean);
+const asini = () => basiComplete() ? presa().gioca.filter(id=>!presa().basi.includes(id)) : [];
+function migraPresa(o){ // prima gli asini si segnavano a mano
+  const x = o.presa; if(!x || x.gioca) return;
+  o.presa = {gioca:[...new Set((x.basi||[]).filter(Boolean).concat(x.asini||[]))], basi:x.basi||[null,null,null]};
+}
 // Il vecchio esempio con accuse finte, se ancora salvato, viene scartato.
 // Nomi, combinazioni e "da sola" vengono dal libretto; dal telefono si leggono solo gli importi.
 function fisse(o){
   o.presets = DEFAULT_PRESETS.map(d=>{ const x = o.presets.find(p=>p.id===d.id); return {...d, cents: x && x.cents>0 ? x.cents : d.cents}; });
-  migra(o); ricalcola(o);
+  migra(o); ricalcola(o); migraPresa(o);
   for(const k in o.accuse) o.accuse[k] = o.accuse[k].flatMap(e=>{ const p = o.presets.find(x=>x.id===e.presetId); return p ? [{presetId:p.id, label:p.label, cents:p.cents}] : []; });
   return o;
 }
@@ -2900,7 +2918,12 @@ const consegna = (url, nome, testo) => new Promise((si,no)=>{ // vero solo quand
 });
 // Chi tiene il tavolo: manda solo dopo il primo invito e solo se la classifica è cambiata (o se la copia sui server invecchia: sono pubblici e possono svuotarsi).
 let mandando = false, mandaTimer = null, mandaKo = false;
-const classificaBreve = () => JSON.stringify([S.history.length, Object.values(totals()).map(o=>[o.name, o.ci, o.sum]).sort((a,b)=>b[2]-a[2]), creaInvito()]);
+// Quarto elemento, per i segni sul tavolo degli ospiti: [giro, mano, posto di chi dà le carte, posto di inizio giro, mano in corso già in classifica].
+const posto = id => S.players.findIndex(p=>p.id===id);
+const tavoloBreve = () => [S.mazziere ? S.giro : 0, manoDelGiro(), posto(S.mazziere), posto(S.giroDa), manoInCorso() ? 1 : 0];
+const classificaBreve = () => JSON.stringify([S.history.length, Object.values(totals()).map(o=>[o.name, o.ci, o.sum]).sort((a,b)=>b[2]-a[2]), creaInvito(), tavoloBreve()]);
+let pubTimer = null; // un tocco dietro l'altro: si manda una volta sola, a dita ferme
+function pubblicaTraPoco(){ clearTimeout(pubTimer); pubTimer = setTimeout(pubblica, 900); }
 async function pubblica(){
   if(OSPITE || !S.invitato || !S.canale || mandando) return;
   const k = S.canale, c = classificaBreve(), p = S.pubblicato;
@@ -2935,11 +2958,11 @@ async function ascolta(){
 async function ricevi(can, testo){
   try{
     const [iv, cif] = testo.split(".").map(deB64);
-    const [t, mani, righe, cfg] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, can.chiave, cif)));
+    const [t, mani, righe, cfg, tav] = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM", iv}, can.chiave, cif)));
     if(S.live && S.live.t>=t) return; // più vecchia di quella che ho, o la stessa dall'altro server
-    S.live = {t, mani, cfg, righe:righe.map(([n,c,v])=>({name:String(n).slice(0,24), ci:c|0, sum:v|0}))};
+    S.live = {t, mani, cfg, tav:Array.isArray(tav) ? tav.slice(0,5).map(x=>x|0) : null, righe:righe.map(([n,c,v])=>({name:String(n).slice(0,24), ci:c|0, sum:v|0}))};
     if(applicaTavolo(S, cfg)){ selP = null; save(); render(); toast("Il tavolo ha aggiornato giocatori o valori"); }
-    else { save(); mostraLive(); }
+    else { save(); const c = document.getElementById("tavolo"); if(c) render(); else mostraLive(); }
   }catch(e){} // messaggio non nostro
 }
 // Ospite: giocatori e valori mandati dal tavolo. Le accuse segnate seguono il nome (o il colore, se è stato rinominato). Vero se qualcosa è cambiato.
@@ -2959,10 +2982,10 @@ function applicaTavolo(o, cfg){
   return true;
 }
 function renderLive(){
-  const l = S.live, mani = l ? l.mani : 0;
-  return `<div class="riga"><h2>Classifica</h2><span class="small muted">${mani ? (mani===1 ? "dopo 1 mano" : "dopo "+mani+" mani") : ""}</span></div>
-    ${mani ? `<div class="bars">${barre(l.righe)}</div>` : `<p class="small muted">Comparirà qui appena viene chiusa la prima mano.</p>`}
-    <p class="small muted">${ascoltoOk ? "Si aggiorna da sola a ogni mano chiusa." : "Non collegata: riprovo da sola. Serve internet."}</p>`;
+  const l = S.live, mani = l ? l.mani : 0, corso = !!(l && l.tav && l.tav[4]);
+  return `<div class="riga"><h2>Classifica</h2><span class="small muted">${mani ? (mani===1 ? "dopo 1 mano" : "dopo "+mani+" mani")+(corso ? ", più quella in corso" : "") : corso ? "prima mano in corso" : ""}</span></div>
+    ${mani || corso ? `<div class="bars">${barre(l.righe)}</div>` : `<p class="small muted">Comparirà qui appena si assegnano le basi della prima mano.</p>`}
+    <p class="small muted">${ascoltoOk ? "Si aggiorna da sola durante la mano." : "Non collegata: riprovo da sola. Serve internet."}</p>`;
 }
 function mostraLive(){ const el = document.getElementById("live"); if(el) el.innerHTML = renderLive(); }
 const avvisi = () => (memoriaKo ? `<div class="avviso" role="alert"><b>Attenzione: qui i dati non si salvano.</b> Se chiudi, perdi tutto. Apri il link in Safari o Chrome, non in navigazione privata.</div>` : "")
@@ -3184,7 +3207,7 @@ function renderTabs(){
 const euro2 = c => (c/100).toFixed(2).replace(".",",");
 function renderPoste(){
   const campo = (id,nome,c) => `<label class="valore"><span><b>${nome}</b></span><span class="importo"><input class="field val num" value="${euro2(c)}" inputmode="decimal" data-act="posta" data-id="${id}" aria-label="${nome} in euro"> €</span></label>`;
-  return `<section class="card"><h2>Poste e asino</h2><p class="small muted">Servono per Basi e asini, per la classifica e per la guida. "Chi paga chi" riguarda solo le accuse.</p>
+  return `<section class="card"><h2>Poste e asino</h2><p class="small muted">Servono per le basi e gli asini, per la classifica e per la guida. "Chi paga chi" riguarda solo le accuse.</p>
     ${campo(0,"Prima posta",S.basi[0])}${campo(1,"Seconda posta",S.basi[1])}${campo(2,"Terza posta",S.basi[2])}${campo("asino","Asino",S.asino)}</section>`;
 }
 // Ospite: valori in sola lettura.
@@ -3237,40 +3260,90 @@ function postiTavolo(n, H){
 }
 function tavolo(H, sedia, centro){
   const pos = postiTavolo(S.players.length, H);
-  return `<div class="tavolo ${S.players.length>11?"fitto":""}" style="height:${H}px">${S.players.map((p,i)=>`<div class="posto" data-seat="${p.id}" style="left:calc(36px + (100% - 72px) * ${pos[i].x.toFixed(4)});top:${(28+(H-56)*pos[i].y).toFixed(1)}px">${sedia(p)}</div>`).join("")}<div class="centro">${centro||""}</div></div>`;
+  return `<div class="tavolo ${S.players.length>11?"fitto":""}" id="tavolo" style="height:${H}px">${S.players.map((p,i)=>`<div class="posto" data-seat="${p.id}" style="left:calc(36px + (100% - 72px) * ${pos[i].x.toFixed(4)});top:${(28+(H-56)*pos[i].y).toFixed(1)}px">${sedia(p, i)}</div>`).join("")}<div class="centro">${centro||""}</div></div>`;
 }
-const altezzaTavolo = () => Math.max(360, S.players.length*40);
+const altezzaTavolo = () => Math.max(340, S.players.length*36);
 const corto = v => (v/100).toFixed(2).replace(".",",");
 const moneta = (k, extra="") => `<button class="moneta m${k}" data-act="b-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Base ${k+1}, ${eur(S.basi[k])}" ${extra}><span>${k+1}ª</span><span class="num">${corto(S.basi[k])}</span></button>`;
-let basiAperto = false, asinoInMano = false;
-function renderBasi(){
-  const el = document.getElementById("basi");
-  if(!basiAperto){ el.innerHTML = ""; return; }
-  const x = presa(), H = Math.max(360, S.players.length*40, Math.min(window.innerHeight-190, 560));
-  const sedia = p => { const mie = [0,1,2].filter(k=>x.basi[k]===p.id), asino = x.asini.includes(p.id);
-    return `<button class="sedia ${mie.length||asino?"has":""}" style="--pc:${col(p)}" data-act="b-posto" data-pid="${p.id}"><span class="dot"></span><span>${esc(p.name)}</span></button>
-      <span class="presi">${mie.map(k=>`<button class="moneta" data-act="b-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la base ${k+1} a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<button class="somaro" data-act="b-togliasino" data-pid="${p.id}" aria-label="Togli l'asino a ${esc(p.name)}">🫏</button>`:""}</span>`; };
-  const centro = `<div class="monete">${[0,1,2].map(k=>x.basi[k] ? `<span class="moneta m${k} via" aria-hidden="true">${k+1}ª</span>` : moneta(k)).join("")}</div>
-    <button class="somaro ${asinoInMano?"on":""}" data-act="b-asino" data-drag="asino:" aria-pressed="${asinoInMano}" aria-label="Asino">🫏</button>
-    <span class="small muted">${asinoInMano ? "Tocca chi va asino, poi di nuovo il ciuccio" : "Trascina, o tocca i nomi in ordine di presa"}</span>`;
-  el.innerHTML = `<div class="dentro" role="dialog" aria-modal="true" aria-label="Basi e asini">
-    <div class="riga"><h2>Basi e asini</h2><button class="btn primary" data-act="b-fatto">✓ Fatto</button></div>
-    ${tavolo(H, sedia, centro)}
-    <p class="small muted">Si pagano subito in monete. Tocca una moneta o un ciuccio per toglierlo.</p>
-    ${x.asini.length && !x.basi[2] ? `<div class="banner">Manca la 3ª base: è chi la vince a incassare gli asini.</div>` : ""}
-    <button class="btn" data-act="b-azzera" ${presaSegnata()?"":"disabled"}>Ricomincia</button></div>`;
+/* ---------- La mano, passo per passo ---------- */
+// S.passo: "mazziere" -> "gioca" -> "basi" -> "accuse". S.mazziere dà le carte e mette le basi; S.giroDa ha iniziato il giro; S.giro è il numero del giro.
+const PASSI = [["mazziere","Chi dà"],["gioca","Chi gioca"],["basi","Basi"],["accuse","Accuse"]];
+const passo = () => OSPITE ? "accuse" : S.passo || (S.mazziere ? "gioca" : "mazziere");
+const dopoDi = id => S.players[(posto(id)+1) % S.players.length].id; // i posti sono già in senso antiorario
+function manoDelGiro(){ const n = S.players.length, a = posto(S.mazziere), b = posto(S.giroDa); return a<0 || b<0 ? 0 : (a-b+n)%n+1; }
+function daiBase(k, pid){
+  const x = presa(); let msg = "";
+  if(!x.gioca.includes(pid)){ x.gioca.push(pid); msg = pname(pid)+" non era tra chi gioca: aggiunto"; }
+  x.basi[k] = pid; delete x.sola;
+  if(basiComplete()){ S.passo = "accuse"; const a = asini(); msg = a.length ? "🫏 "+elenco(a.map(pname)) : "Nessun asino"; }
+  return msg;
 }
-function daiBase(k, pid){ const x = presa(); x.basi[k] = pid; x.asini = x.asini.filter(v=>v!==pid); }
-function daiAsino(pid){
-  const x = presa();
-  if(x.basi.includes(pid)){ toast(pname(pid)+" ha preso una base: non va asino"); return; }
-  if(!x.asini.includes(pid)) x.asini.push(pid);
+// Record di una mano, chiusa o in corso. Con il mazziere segnato le basi le paga lui.
+function recordMano(){
+  const c = calc(), x = presa(), as = asini(), terza = x.basi[2], maz = S.mazziere && posto(S.mazziere)>=0 ? S.mazziere : null;
+  return { data:giorno(new Date()), time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), val:{base:S.base, custom:{...S.custom}, basi:[...S.basi], asino:S.asino}, A:c.A, basi:[...x.basi], asini:as, gioca:[...x.gioca],
+    ...(maz ? {maz, giroDa:S.giroDa, giro:S.giro, mano:manoDelGiro()} : {}),
+    players:S.players.map(p=>{ const nb = [0,1,2].filter(k=>x.basi[k]===p.id), io = as.includes(p.id) ? 1 : 0;
+      return {id:p.id,name:p.name,ci:p.ci,nu:c.nu[p.id],a:c.a[p.id],acc:(S.accuse[p.id]||[]).map(e=>e.label), nb:nb.map(k=>k+1), b:nb.reduce((t,k)=>t+S.basi[k],0), as:io,
+        an:!terza ? 0 : (p.id===terza ? as.length*S.asino : 0) - io*S.asino}; }) };
 }
-function aggiornaBasi(){ touch(); save(); renderBasi(); }
-function riassuntoPresa(){
-  const x = presa(), pezzi = [0,1,2].filter(k=>x.basi[k]).map(k=>(k+1)+"ª "+esc(pname(x.basi[k])));
-  if(x.asini.length) pezzi.push("🫏 "+x.asini.map(id=>esc(pname(id))).join(", "));
-  return pezzi.join(" · ");
+// La classifica segue ogni passo: mani chiuse più quella in corso.
+const manoInCorso = () => !OSPITE && (presaSegnata() || S.players.some(p=>(S.accuse[p.id]||[]).length)) ? recordMano() : null;
+const conCorso = () => { const r = manoInCorso(); return r ? S.history.concat(r) : S.history; };
+
+/* ---------- Indietro e avanti ---------- */
+// S.indietro / S.avanti: [{s: fotografia del tavolo prima (o dopo) del passo, l: cosa, r: mano chiusa da rimettere, chiusa}]. Nomi, posti e valori non c'entrano.
+const FOTO = ["accuse","paid","presa","passo","mazziere","giroDa","giro","ultimi"], MAX_PASSI = 150;
+const foto = () => JSON.parse(JSON.stringify(Object.fromEntries(FOTO.map(k=>[k, S[k]===undefined ? null : S[k]]))));
+function rimetti(f){ FOTO.forEach(k=>{ S[k] = f[k]; }); S.accuse = S.accuse||{}; S.paid = S.paid||{}; ricalcola(S); if(selP && passo()!=="accuse") selP = null; }
+const senzaPasso = f => JSON.stringify({...f, passo:0});
+function azione(l, fn, chiusa){ // l = testo, o funzione che lo calcola dopo
+  const s = foto(), r = fn(); touch();
+  if(chiusa || senzaPasso(s)!==senzaPasso(foto())){
+    (S.indietro = S.indietro||[]).push({s, l:typeof l==="function" ? l() : l, ...(chiusa?{chiusa:1}:{})}); if(S.indietro.length>MAX_PASSI) S.indietro.shift();
+    S.avanti = [];
+  }
+  return r;
+}
+const scordaPassi = () => { S.indietro = []; S.avanti = []; };
+const puoIndietro = () => (S.indietro||[]).length>0 || S.history.length>0;
+function indietro(){
+  const e = (S.indietro||[]).pop(); S.avanti = S.avanti||[];
+  if(!e){ riapriMano(); return; } // mani chiuse prima che ci fossero le frecce
+  const a = {s:foto(), l:e.l}; if(e.chiusa) a.r = S.history.pop();
+  S.avanti.push(a); rimetti(e.s); render(); toast("Annullato: "+e.l);
+}
+function avanti(){
+  const e = (S.avanti||[]).pop(); if(!e) return;
+  (S.indietro = S.indietro||[]).push({s:foto(), l:e.l, ...(e.r?{chiusa:1}:{})});
+  if(e.r) S.history.push(e.r);
+  rimetti(e.s); render(); toast("Rifatto: "+e.l);
+}
+// Chi esce dal tavolo: via dalla mano; se dava le carte o apriva il giro, tocca al successivo.
+function togliDalTavolo(pid){
+  const nx = dopoDi(pid), x = presa();
+  x.basi = x.basi.map(v=>v===pid ? null : v); x.gioca = x.gioca.filter(v=>v!==pid);
+  if(S.mazziere===pid) S.mazziere = nx;
+  if(S.giroDa===pid) S.giroDa = nx;
+  S.ultimi = null; scordaPassi();
+}
+// I pagamenti della mano appena chiusa restano visibili finché non si arriva alle accuse di quella dopo.
+const grafoUltimo = () => !OSPITE && !!S.ultimi && passo()!=="accuse" && calc().A===0;
+function nelGrafo(fn){
+  if(!grafoUltimo()) return fn();
+  const a = S.accuse, p = S.paid; S.accuse = S.ultimi.accuse; S.paid = S.ultimi.paid;
+  try{ return fn(); } finally{ S.ultimi = {...S.ultimi, paid:S.paid}; S.accuse = a; S.paid = p; }
+}
+function chiudiMano(){
+  azione("chiusura mano "+(S.history.length+1), ()=>{
+    const A = calc().A; S.history.push(recordMano());
+    S.ultimi = A ? {mano:S.history.length, accuse:S.accuse, paid:S.paid} : null;
+    S.accuse = {}; S.paid = {}; S.presa = nuovaPresa(); selP = null;
+    if(S.mazziere && posto(S.mazziere)>=0){ S.mazziere = dopoDi(S.mazziere); if(S.mazziere===S.giroDa) S.giro++; S.passo = "gioca"; }
+    else S.passo = "accuse"; // chi usa l'app solo per le accuse
+  }, true);
+  render(); pubblica();
+  toast("Mano "+S.history.length+" salvata"+(S.mazziere ? ". Ora dà le carte "+pname(S.mazziere) : ""));
 }
 function scambiaPosti(a, b){
   const i = S.players.findIndex(p=>p.id===a), j = S.players.findIndex(p=>p.id===b);
@@ -3279,7 +3352,7 @@ function scambiaPosti(a, b){
 }
 let postoScelto = null;
 function renderPosti(){
-  return `<section class="card sposta"><h2>Posti a tavola</h2><p class="small muted">Trascina un nome sopra un altro per scambiarli (o toccali uno dopo l'altro). Chi è in basso sei tu.</p>
+  return `<section class="card sposta"><h2>Posti a tavola</h2><p class="small muted">Trascina un nome sopra un altro per scambiarli (o toccali uno dopo l'altro). Chi è in basso sei tu. Il giro va in senso antiorario.</p>
     ${tavolo(altezzaTavolo(), p=>`<button class="sedia ${postoScelto===p.id?"cur":""}" style="--pc:${col(p)}" data-act="posto" data-pid="${p.id}" data-drag="sedia:${p.id}"><span class="dot"></span><span>${esc(p.name)}</span></button>`)}</section>`;
 }
 /* ---------- Trascinamento (dito o mouse) ---------- */
@@ -3313,49 +3386,76 @@ document.addEventListener("pointerup", ev=>{
   setTimeout(()=>{ lpFired = false; }, 50);
   const pid = s && s.dataset.seat;
   if(t.tipo==="sedia"){ if(pid){ scambiaPosti(t.id, pid); postoScelto = null; render(); } return; }
-  if(t.tipo==="moneta"){ if(pid) daiBase(+t.id, pid); else presa().basi[+t.id] = null; }
-  else if(pid) daiAsino(pid);
-  aggiornaBasi();
+  if(pid) assegna(+t.id, pid); else togliBase(+t.id);
 });
 document.addEventListener("pointercancel", fineTrascina);
 
-function renderAsk(){
-  const sel = S.players.find(p=>p.id===selP);
-  let h = `<section class="card ask"><h2>Chi ha accusato?</h2>
-    ${tavolo(altezzaTavolo(), p=>{ const acc = S.accuse[p.id]||[];
-      return `<button class="sedia ${acc.length?"has":""} ${selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-act="selp" data-pid="${p.id}" aria-expanded="${selP===p.id}"><span class="dot"></span><span>${esc(p.name)}</span>${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>`; }, `<span class="small muted">Tocca chi ha accusato</span>`)}`;
+function assegna(k, pid){ const m = azione((k+1)+"ª base a "+pname(pid), ()=>daiBase(k, pid)); render(); if(m) toast(m); }
+function togliBase(k){ const di = presa().basi[k]; if(!di) return; azione("tolta la "+(k+1)+"ª base a "+pname(di), ()=>{ presa().basi[k] = null; S.passo = "basi"; }); render(); }
+function segniTavolo(i){ // 🃏 chi dà le carte, 🚩 dove è iniziato il giro
+  const t = OSPITE ? (S.live && S.live.tav) : [S.giro||0, 0, posto(S.mazziere), posto(S.giroDa)];
+  if(!t || !t[0]) return "";
+  const da = t[2]===i, via = t[3]===i;
+  return da || via ? `<span class="segni">${da?`<span class="da" role="img" aria-label="Dà le carte">🃏</span>`:""}${via?`<span role="img" aria-label="Il giro è iniziato qui">🚩</span>`:""}</span>` : "";
+}
+function centroTavolo(ps){
+  const x = presa(), n = x.gioca.length, sotto = t => `<span class="small muted">${t}</span>`;
+  if(ps==="mazziere") return S.mazziere ? `<b>Dà le carte ${esc(pname(S.mazziere))}</b>${sotto("Se è sbagliato, tocca chi le dà davvero")}<button class="btn primary" data-act="avanti-passo">Avanti</button>` : `<b>Chi dà le carte per primo?</b>${sotto("Mette le basi e apre il giro")}`;
+  if(ps==="gioca") return `<b>Chi gioca?</b>${sotto(n ? (n===1 ? "1 giocatore: prende tutte le basi" : n+" giocatori") : "Tocca chi partecipa alle prese")}<button class="btn ${n?"primary":""}" data-act="avanti-passo">${n ? "Avanti" : "Nessuno gioca"}</button>`;
+  if(ps==="basi"){ const k = x.basi.indexOf(null);
+    return `<div class="monete">${[0,1,2].map(k=>x.basi[k] ? `<span class="moneta m${k} via" aria-hidden="true">${k+1}ª</span>` : moneta(k)).join("")}</div>${k<0 ? `<button class="btn primary" data-act="avanti-passo">Avanti</button>` : sotto(`Tocca chi ha preso la <b>${k+1}ª</b>, o trascina la moneta`)}`; }
+  return sotto("Tocca chi ha accusato");
+}
+function renderTavolo(){
+  const ps = passo(), x = presa(), as = asini(), sel = ps==="accuse" ? S.players.find(p=>p.id===selP) : null;
+  const sedia = (p, i) => {
+    const acc = ps==="accuse" ? S.accuse[p.id]||[] : [], gioca = x.gioca.includes(p.id), mie = [0,1,2].filter(k=>x.basi[k]===p.id), asino = as.includes(p.id);
+    const su = ps==="accuse" ? acc.length : ps==="mazziere" ? S.mazziere===p.id : gioca;
+    const attr = ps==="accuse" ? `data-act="selp" aria-expanded="${selP===p.id}"` : ps==="gioca" ? `data-act="t-gioca" aria-pressed="${gioca}"` : ps==="basi" ? `data-act="t-base"` : `data-act="t-mazziere" aria-pressed="${!!su}"`;
+    const fermi = ps!=="basi";
+    return `<button class="sedia ${su?"has":""} ${ps==="basi" && !gioca?"fuori":""} ${ps==="accuse" && selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-pid="${p.id}" ${attr}><span class="dot"></span><span>${esc(p.name)}</span>${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>
+      ${mie.length || asino ? `<span class="presi ${fermi?"fermi":""}">${mie.map(k=>fermi ? `<span class="moneta" role="img" aria-label="${k+1}ª base">${k+1}ª</span>` : `<button class="moneta" data-act="t-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la ${k+1}ª base a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<span class="somaro" role="img" aria-label="Asino">🫏</span>`:""}</span>` : ""}${segniTavolo(i)}`; };
+  let h = `<section class="card ask">${OSPITE ? `<h2>Chi ha accusato?</h2>` : `<div class="passi" role="group" aria-label="Passi della mano">${PASSI.map(([k,l])=>`<button data-act="passo" data-k="${k}" ${ps===k?'aria-current="step"':""}>${l}</button>`).join("")}</div>`}
+    ${tavolo(altezzaTavolo(), sedia, centroTavolo(ps))}`;
   if(sel) h += `<div class="editor" style="--pc:${col(sel)}"><p class="small"><b>${esc(sel.name)}</b>: tocca un'accusa per metterla o toglierla</p>
     ${[false,true].map(x=>{ const list = attive().filter(pr=>!!pr.extra===x); return !list.length ? "" : (x?`<p class="small muted">Accuse extra</p>`:"") + `<div class="agrid">${list.map(pr=>{ const o = ownerOf(pr.id), on = o===sel.id, why = on ? "" : blockReason(sel.id, pr);
       return `<button class="abtn ${on?"on":""} ${why?"no":""} ${o&&!on?"other":""}" id="acc-${pr.id}" data-act="acc" data-id="${pr.id}" aria-pressed="${on}" ${why?`aria-disabled="true"`:""}><b>${esc(pr.label)}</b><span class="num">${on?"✓ ":""}${o&&!on ? "di "+esc(pname(o)) : eur(pr.cents)}</span></button>`; }).join("")}</div>`; }).join("")}
     <button class="btn primary" data-act="selp" data-pid="${sel.id}">✓ Fatto</button></div>`;
   return h + `</section>`;
 }
+const FRECCIA = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d<0 ? "M9 7L4 12l5 5M4 12h10a6 6 0 0 1 6 6" : "M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6"}"/></svg>`;
+function contaMani(){
+  const t = OSPITE ? (S.live && S.live.tav) : [S.mazziere ? S.giro : 0, manoDelGiro()];
+  return t && t[0] && t[1] ? `${t[0]}º giro: mano ${t[1]}/${S.players.length}` : "";
+}
 function renderMano(){
-  const c = calc(), tr = transfers(c);
-  let h = `<div class="top"><h1>Asinuccio</h1><span class="tag">${OSPITE ? "Ospite al tavolo" : "Mano "+(S.history.length+1)}</span></div>` + avvisi();
+  const c = calc(), ps = passo(), conta = contaMani();
+  let h = OSPITE ? `<div class="top"><h1>${conta || "Asinuccio"}</h1><span class="tag">Ospite al tavolo</span></div>`
+    : `<div class="conta"><h1 class="num">${conta || "Asinuccio"}</h1><div class="frecce"><button data-act="indietro" aria-label="Annulla l'ultimo passo" ${puoIndietro()?"":"disabled"}>${FRECCIA(-1)}</button><button data-act="avanti" aria-label="Rifai il passo annullato" ${(S.avanti||[]).length?"":"disabled"}>${FRECCIA(1)}</button></div></div>`;
+  h += avvisi();
   if(OSPITE) h += `<div class="banner">Segna le accuse e guarda chi paga chi. La classifica della serata è qui sotto. Quello che tocchi resta sul tuo telefono.</div>`;
-  if(S.sample) h += `<div class="banner"><b>Esempio caricato.</b> Tocca <b>Azzera accuse</b> per iniziare una mano vera.</div>`;
-  h += `<div class="btn-row azioni"><button class="btn primary" data-act="chk-open" aria-haspopup="dialog">🃏 Che accuse ho?</button>${OSPITE ? "" : `<button class="btn" data-act="invita" aria-haspopup="dialog">📲 Invita</button>`}</div>`;
+  h += `<div class="btn-row azioni"><button class="btn ${OSPITE?"primary":""}" data-act="chk-open" aria-haspopup="dialog">🃏 Che accuse ho?</button>${OSPITE ? "" : `<button class="btn" data-act="invita" aria-haspopup="dialog">📲 Invita</button>`}</div>`;
   if(!OSPITE && mandaKo) h += `<div class="banner">Gli ospiti non vedono ancora l'ultima classifica: manca il collegamento. Riprovo da sola.</div>`;
   if(!OSPITE && serate().some(x=>!x.salvata)) h += `<div class="banner">C'è una serata chiusa da salvare: vai in <b>Classifica</b>.</div>`;
   if(OSPITE && S.canale) h += `<section class="card" id="live" aria-live="polite">${renderLive()}</section>`;
-  if(!OSPITE) h += `<button class="btn" data-act="b-apri" aria-haspopup="dialog">🪙 Basi e asini${presaSegnata() ? " ✓" : ""}</button>${presaSegnata() ? `<p class="small muted">${riassuntoPresa()}</p>` : ""}`;
-  h += renderAsk();
-  h += `<section class="card"><h2>Chi paga chi</h2>${payGraph(tr.list, c.A)}
-    ${tr.exact ? "" : `<p class="small muted">Con più di 16 giocatori i pagamenti potrebbero non essere il minimo possibile.</p>`}</section>`;
-  h += `<div class="btn-row">
-    ${OSPITE ? "" : `<button class="btn primary" id="closebtn" data-act="close" ${c.A===0 && !presaSegnata()?"disabled":""}>Chiudi mano</button>`}
-    <button class="btn" data-act="clear" ${c.A===0?"disabled":""}>${OSPITE ? "Azzera per la prossima mano" : "Azzera accuse"}</button>
-  </div>`;
-  if(S.history.length) h += `<div class="btn-row"><button class="btn" data-act="undo" id="undobtn">↩︎ Annulla chiusura mano ${S.history.length}</button></div>`;
-  if(OSPITE) return h;
+  h += renderTavolo();
+  if(!OSPITE) h += `<button class="btn primary" id="closebtn" data-act="close" ${c.A>0 || presaSegnata() || (S.mazziere && ps==="accuse") ? "" : "disabled"}>Chiudi mano</button>`;
+  const vecchio = grafoUltimo();
+  h += nelGrafo(()=>{ const k = calc(), tr = transfers(k);
+    return `<section class="card"><div class="riga"><h2>Chi paga chi</h2>${vecchio ? `<span class="small muted">mano ${S.ultimi.mano}, appena chiusa</span>` : ""}</div>${payGraph(tr.list, k.A)}
+    ${tr.exact ? "" : `<p class="small muted">Con più di 16 giocatori i pagamenti potrebbero non essere il minimo possibile.</p>`}</section>`; });
+  if(OSPITE) return h + `<button class="btn" data-act="clear" ${c.A===0?"disabled":""}>Azzera per la prossima mano</button>`;
   h += `<section class="card"><details><summary>Come funziona</summary><div class="body">
+    <p><b>La mano.</b> Scegli chi dà le carte (solo la prima volta), tocca chi gioca, poi chi prende la 1ª, la 2ª e la 3ª base. Chi ha giocato senza prendere diventa asino 🫏 da solo, e si passa alle accuse. I tasti sopra il cerchio servono per tornare su un passo.</p>
+    <p><b>Il giro.</b> 🃏 è chi dà le carte, 🚩 dove è iniziato il giro. Dopo <b>Chiudi mano</b> le carte passano al successivo, in senso antiorario.</p>
+    <p><b>Le frecce.</b> Annullano e rifanno un passo alla volta, anche la chiusura di una mano. La classifica conta già la mano in corso, quindi segue ogni passo.</p>
+    <p><b>Basi e asini</b> si pagano in monete e non sono nel grafo. In classifica le basi le paga chi dà le carte; ogni asino paga chi ha preso la 3ª base.</p>
+    <p><b>Chi paga chi.</b> Riguarda solo le accuse.</p>
     <div class="eq num">ν<sub>i</sub> = n · a<sub>i</sub> − A</div>
     <p><b>n</b> giocatori, <b>a<sub>i</sub></b> valore delle accuse del giocatore <i>i</i>, <b>A</b> valore totale di tutte le accuse.</p>
     <p>È come se ognuno riscuotesse la propria accusa da tutti, se stesso compreso (n · a<sub>i</sub>), e pagasse a tutti le rispettive accuse, se stesso compreso (A). Per questo la formula non dipende da come sono combinate le accuse.</p>
     <p>Chi non accusa paga A. Chi accusa può pagare lo stesso, se le sue accuse valgono meno di A/n.</p>
     <p>I pagamenti del grafo sono il minor numero possibile (calcolo esatto fino a 16 giocatori).</p>
-    <p><b>Basi e asini</b> si pagano in monete e non sono nel grafo. In classifica le basi segnate in ogni mano si dividono in parti uguali fra i giocatori (esatto a giri completi); ogni asino paga chi ha preso la 3ª base.</p>
   </div></details></section>`;
   return h;
 }
@@ -3476,14 +3576,14 @@ function payGraph(list, A){
 
 /* ---------- Statistiche ---------- */
 let statSel = "all", expFmt = "freq";
-// Quanto vale una mano per ciascuno: accuse, basi (vinte meno la parte uguale di quelle segnate) e asini.
+// Quanto vale una mano per ciascuno: accuse, basi (vinte, meno quelle messe da chi dava le carte) e asini. Nelle mani vecchie, senza r.maz, il costo è diviso in parti uguali.
 function contributi(r){
-  const messe = r.players.reduce((t,p)=>t+(p.b||0),0)/r.players.length;
-  const out = {}; r.players.forEach(p=>{ const b = (p.b||0)-messe, a = p.an||0; out[p.id] = {acc:p.nu, basi:b, asini:a, tot:p.nu+b+a}; });
+  const messe = r.players.reduce((t,p)=>t+(p.b||0),0), quota = p => r.maz ? (p.id===r.maz ? messe : 0) : messe/r.players.length;
+  const out = {}; r.players.forEach(p=>{ const b = (p.b||0)-quota(p), a = p.an||0; out[p.id] = {acc:p.nu, basi:b, asini:a, tot:p.nu+b+a}; });
   return out;
 }
 const conPresa = H => H.some(r=>(r.basi||[]).some(Boolean) || (r.asini||[]).length);
-function totals(H=S.history){
+function totals(H=conCorso()){
   const tot = {}, voce = (id,nome) => tot[id] || (tot[id] = {name:nome, sum:0, acc:0, basi:0, asini:0, nAsino:0, nBasi:0, active:false});
   for(const r of H){ const v = contributi(r); for(const p of r.players){ const o = voce(p.id,p.name); o.name = p.name; if(p.ci!==undefined) o.ci = p.ci;
     o.acc += v[p.id].acc; o.basi += v[p.id].basi; o.asini += v[p.id].asini; o.nAsino += p.as||0; o.nBasi += (p.nb||[]).length; } }
@@ -3540,8 +3640,8 @@ function exportText(fmt, tot){
   const rounds = S.history;
   if(fmt==="json") return JSON.stringify({app:"Asinuccio", importi:"centesimi di euro", mani:rounds}, null, 1);
   if(fmt==="mani"){
-    const rows = [["mano","ora","giocatore","saldo_cent","valore_accuse_cent","accuse","basi_vinte","incasso_basi_cent","asino","saldo_asini_cent","totale_cent"]];
-    rounds.forEach((r,i)=>{ const v = contributi(r); r.players.forEach(p=>rows.push([i+1, r.time, cell(p.name), p.nu, p.a===undefined?"":p.a, Array.isArray(p.acc)?p.acc.map(cell).join("+"):"", (p.nb||[]).join("+"), p.b||0, p.as||0, p.an||0, Math.round(v[p.id].tot)])); });
+    const rows = [["mano","ora","giocatore","saldo_cent","valore_accuse_cent","accuse","basi_vinte","incasso_basi_cent","asino","saldo_asini_cent","totale_cent","da_le_carte"]];
+    rounds.forEach((r,i)=>{ const v = contributi(r); r.players.forEach(p=>rows.push([i+1, r.time, cell(p.name), p.nu, p.a===undefined?"":p.a, Array.isArray(p.acc)?p.acc.map(cell).join("+"):"", (p.nb||[]).join("+"), p.b||0, p.as||0, p.an||0, Math.round(v[p.id].tot), r.maz===p.id?1:0])); });
     return rows.map(r=>r.join("\t")).join("\n");
   }
   if(fmt==="matrice"){
@@ -3757,46 +3857,48 @@ const nomeFile = x => { const d = new Date(x.id); return "Asinuccio "+giorno(d)+
 function datiSerata(x){
   const tot = totals(x.mani);
   const ids = new Set(x.mani.flatMap(r=>r.players.map(p=>p.id)));
-  return JSON.stringify({app:"Asinuccio", formato:2, serata:x.id, importi:"centesimi di euro",
+  return JSON.stringify({app:"Asinuccio", formato:3, serata:x.id, importi:"centesimi di euro",
     valori:x.valori,
     classifica:Object.entries(tot).filter(([id])=>ids.has(id)).map(([id,o])=>({giocatore:o.name, saldo_cent:o.sum, accuse_cent:o.acc, basi_cent:o.basi, asini_cent:o.asini, volte_asino:o.nAsino, basi_vinte:o.nBasi})).sort((a,b)=>b.saldo_cent-a.saldo_cent),
-    mani:x.mani.map((r,i)=>({mano:i+1, data:r.data||"", ora:r.time, totale_accuse_cent:r.A, valori:r.val||null,
+    mani:x.mani.map((r,i)=>({mano:i+1, giro:r.giro||null, mano_del_giro:r.mano||null, da_le_carte:(r.players.find(p=>p.id===r.maz)||{}).name||null, giocano:r.gioca ? r.gioca.map(id=>(r.players.find(p=>p.id===id)||{}).name) : null, data:r.data||"", ora:r.time, totale_accuse_cent:r.A, valori:r.val||null,
       basi:(r.basi||[]).map(id=>(r.players.find(p=>p.id===id)||{}).name||null), asini:(r.asini||[]).map(id=>(r.players.find(p=>p.id===id)||{}).name),
       giocatori:r.players.map(p=>({giocatore:p.name, accuse:p.acc||[], valore_accuse_cent:p.a, saldo_cent:p.nu, incasso_basi_cent:p.b||0, asino:!!p.as, saldo_asini_cent:p.an||0}))}))
   }, null, 1);
 }
 function chiudiSerata(){
   if(!S.history.length) return;
-  const x = {id:new Date().toISOString(), mani:S.history, salvata:false,
+  const x = {id:new Date().toISOString(), mani:S.history, salvata:false, tavolo:{mazziere:S.mazziere||null, giroDa:S.giroDa||null, giro:S.giro||0},
     valori:{base:S.base, custom:{...S.custom}, extra:{...S.on}, basi:[...S.basi], asino:S.asino}};
-  serate().push(x); S.history = []; S.accuse = {}; S.presa = nuovaPresa(); S.paid = {}; selP = null; render();
+  serate().push(x); S.history = []; tavoloVuoto(); render();
   astroApri(x);
 }
+function tavoloVuoto(){ S.accuse = {}; S.paid = {}; S.presa = nuovaPresa(); S.ultimi = null; S.mazziere = S.giroDa = S.passo = null; S.giro = 0; selP = null; scordaPassi(); }
 function riapriSerata(){
   if(S.history.length || !serate().length) return;
-  S.history = serate().pop().mani; render(); toast("Serata riaperta");
+  const x = serate().pop(); tavoloVuoto(); S.history = x.mani; if(x.tavolo && posto(x.tavolo.mazziere)>=0 && posto(x.tavolo.giroDa)>=0) Object.assign(S, x.tavolo);
+  render(); toast("Serata riaperta");
 }
 function sezioneSerate(){
   const l = serate(); if(!l.length) return "";
   return `<section class="card"><h2>Serate chiuse</h2><div class="rounds">
     ${l.slice().reverse().map(x=>`<div class="round"><div class="li" style="border:0;padding:0"><b>${esc(nomeSerata(x))}</b><span class="small muted">${x.mani.length} ${x.mani.length===1?"mano":"mani"}${x.salvata?" · salvata":" · da salvare"}</span></div>
-      <div class="btn-row"><button class="btn" data-act="serata-apri" data-id="${x.id}">🌟 Astro e salvataggio</button></div></div>`).join("")}
+      <div class="btn-row"><button class="btn" data-act="serata-apri" data-id="${x.id}">🌟 Astro e salvataggio</button><button class="btn danger" data-act="serata-elimina" data-id="${x.id}" id="del-${x.id}">Elimina</button></div></div>`).join("")}
     </div>
     ${S.history.length ? "" : `<div class="btn-row"><button class="btn" data-act="riapri-serata" id="riapribtn">↩︎ Riapri l'ultima serata</button></div>`}
     <p class="small muted">Salvataggio: tocca <b>Salva su iCloud</b>, poi <b>Salva su File</b> → iCloud Drive → cartella <b>Asinuccio</b>.</p></section>`;
 }
 
 function renderClassifica(){
-  const tot = totals();
+  const tot = totals(), corso = !!manoInCorso();
   const rows = Object.entries(tot).map(([id,o])=>({id,...o})).sort((a,b)=>b.sum-a.sum);
-  let h = `<div class="top"><h1>Classifica</h1><span class="tag">${S.history.length} ${S.history.length===1?"mano":"mani"}</span></div>`;
+  let h = `<div class="top"><h1>Classifica</h1><span class="tag">${S.history.length} ${S.history.length===1?"mano":"mani"}${corso?" + quella in corso":""}</span></div>`;
   h += `<section class="card"><h2>Saldo complessivo</h2>
     <div class="bars">${barre(rows)}</div>
-    ${S.history.length===0 ? `<p class="muted small">Ancora nessuna mano salvata. Chiudi una mano dalla scheda Mano per vedere saldi e statistiche accumularsi.</p>`:""}
+    ${corso ? `<p class="muted small">I saldi contano già la mano in corso. Statistiche e grafici partono quando la chiudi.</p>` : S.history.length===0 ? `<p class="muted small">Ancora nessuna mano salvata. Chiudi una mano dalla scheda Mano per vedere saldi e statistiche accumularsi.</p>`:""}
   </section>`;
-  if(conPresa(S.history)) h += `<section class="card"><h2>Da dove arrivano</h2><table class="tb"><thead><tr><th>Giocatore</th><th>Accuse</th><th>Basi</th><th>Asini</th><th>Totale</th></tr></thead><tbody>
+  if(conPresa(conCorso())) h += `<section class="card"><h2>Da dove arrivano</h2><table class="tb"><thead><tr><th>Giocatore</th><th>Accuse</th><th>Basi</th><th>Asini</th><th>Totale</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${esc(r.name)}${r.nAsino?`<br><span class="small muted">🫏 × ${r.nAsino}</span>`:""}</td><td>${corto(r.acc)}</td><td>${corto(r.basi)}</td><td>${corto(r.asini)}</td><td class="${r.sum<0?"loss-t":r.sum>0?"gain-t":""}">${corto(r.sum)}</td></tr>`).join("")}</tbody></table>
-    <p class="small muted">In euro. Le basi sono quelle vinte meno la parte messa da ciascuno (in parti uguali).</p></section>`;
+    <p class="small muted">In euro. Le basi sono quelle vinte meno quelle messe quando si danno le carte.${S.history.some(r=>!r.maz && conPresa([r])) ? " Nelle mani senza mazziere segnato il costo è diviso in parti uguali." : ""}</p></section>`;
   if(!S.history.length) return h + sezioneSerate();
   h += `<div class="btn-row azioni"><button class="btn" data-act="astro-open">🌟 Anteprima Astro</button><button class="btn primary" data-act="chiudi-serata" id="seratabtn">🌙 Chiudi serata</button></div>`;
 
@@ -3866,6 +3968,7 @@ function renderClassifica(){
   h += `<section class="card"><h2>Mani giocate</h2><div class="rounds">
     ${S.history.slice().reverse().map((r,k)=>{ const idx = S.history.length-k;
       return `<div class="round"><div class="li" style="border:0;padding:0"><b>Mano ${idx}</b><span class="small muted num">${esc(r.time)} · accuse ${eur(r.A)}</span></div>
+      ${r.maz ? `<p class="small muted">${r.giro}º giro, mano ${r.mano}/${r.players.length} · 🃏 ${esc((r.players.find(p=>p.id===r.maz)||{}).name||"")}</p>` : ""}
       <div class="mini">${r.players.filter(p=>p.nu!==0).map(p=>`<span class="${p.nu>0?"g":"l"} num">${esc(p.name)} ${eur(p.nu,true)}</span>`).join("")}</div>
       ${conPresa([r]) ? `<p class="small muted">${(r.basi||[]).map((id,i)=>{ const p = r.players.find(q=>q.id===id); return p ? (i+1)+"ª "+esc(p.name) : ""; }).filter(Boolean).concat((r.asini||[]).length ? ["🫏 "+r.players.filter(p=>p.as).map(p=>esc(p.name)).join(", ")] : []).join(" · ")}</p>` : ""}</div>`; }).join("")}
     </div>
@@ -3907,7 +4010,7 @@ function render(){
   app.innerHTML = S.tab==="mano" ? renderMano() : S.tab==="classifica" ? renderClassifica() : S.tab==="guida" ? renderGuida() : renderImpostazioni();
   renderTabs(); if(save()){ render(); return; } // l'avviso di memoria è cambiato: si ridisegna
   window.scrollTo(0, y);
-  pubblica();
+  pubblicaTraPoco();
 }
 
 /* ---------- Che accuse ho? ---------- */
@@ -4069,9 +4172,10 @@ function effetto(f){
 // Tutto ciò che un ospite può fare: niente chiusura mani, giocatori, valori o classifica.
 const AZIONI_OSPITE = new Set(["tab","guidesel","selp","acc","pay","clear","chk-open","chk-close","chk-seme","chk-tab","chk-reset","chk-undo","chk-card","esci"]);
 let armed = null;
-// Riapre l'ultima mano chiusa: le sue accuse tornano sul tavolo, pronte da correggere.
+// Riapre l'ultima mano chiusa quando non c'è un passo da annullare (mani chiuse con una versione precedente, o serata riaperta).
 function riapriMano(){
-  const r = S.history.pop(); if(!r) return;
+  const r = S.history[S.history.length-1]; if(!r) return;
+  const s = foto(); S.history.pop();
   const ids = new Set(r.players.map(p=>p.id)), ora = S.players;
   const cambiato = ora.length!==r.players.length || ora.some(p=>!ids.has(p.id));
   if(cambiato){ // si torna ai giocatori di quella mano
@@ -4079,22 +4183,26 @@ function riapriMano(){
     S.players = r.players.map(p=>{ const q = tutti.find(x=>x.id===p.id); return {id:p.id, name:q?q.name:p.name, ci:q?q.ci:p.ci}; });
     S.out = tutti.filter(p=>!ids.has(p.id)).map(p=>({id:p.id, name:p.name, ci:p.ci}));
   }
-  S.accuse = {}; S.paid = {}; selP = null; S.sample = false;
-  S.presa = {basi:(r.basi||[null,null,null]).slice(), asini:(r.asini||[]).slice()};
+  S.accuse = {}; S.paid = {}; S.ultimi = null; selP = null; S.sample = false;
+  S.presa = {gioca:(r.gioca||[...new Set((r.basi||[]).filter(Boolean).concat(r.asini||[]))]).slice(), basi:(r.basi||[null,null,null]).slice()};
+  if(r.maz){ S.mazziere = r.maz; S.giroDa = r.giroDa; S.giro = r.giro; }
+  S.passo = "accuse";
   for(const p of r.players){ const l = (p.acc||[]).map(lab=>attive().find(q=>q.label===lab)).filter(Boolean);
     if(l.length) S.accuse[p.id] = l.map(q=>({presetId:q.id, label:q.label, cents:q.cents})); }
+  S.avanti = cambiato ? [] : (S.avanti||[]).concat({s, l:"chiusura mano "+(S.history.length+1), r});
   S.tab = "mano"; render();
   toast(cambiato ? "Mano riaperta, con i giocatori di quella mano" : "Mano riaperta: correggi e richiudi");
 }
-function confirmTwice(id, label, fn){
+function confirmTwice(id, label, fn, avviso){
   if(armed===id){ armed = null; fn(); return; }
-  armed = id; const b = document.getElementById(id); if(b){ b.textContent = "Tocca ancora per confermare"; }
+  armed = id; const b = document.getElementById(id); if(b){ b.textContent = avviso || "Tocca ancora per confermare"; }
   setTimeout(()=>{ if(armed===id){ armed = null; const bb = document.getElementById(id); if(bb) bb.textContent = label; } }, 3500);
 }
 // Pressione lunga su un riquadro del grafo: quanto deve dare (o ricevere) quella persona.
 let lpTimer = null, lpStart = null, lpFired = false;
 function closeWho(){ const w = document.getElementById("who"); if(w) w.remove(); }
-function showWho(id){
+function showWho(id){ nelGrafo(()=>mostraWho(id)); }
+function mostraWho(id){
   const list = transfers(calc()).list, out = list.filter(t=>t.from.id===id), inc = list.filter(t=>t.to.id===id);
   const rows = (arr, lab) => arr.map(t=>`<div class="row"><span>${lab(t)}${isPaid(list,t.from.id)?" ✓ pagato":""}</span><b class="num">${eur(t.v)}</b></div>`).join("");
   const title = out.length ? esc(pname(id))+" deve dare" : inc.length ? esc(pname(id))+" deve ricevere" : esc(pname(id))+" è in pari";
@@ -4133,52 +4241,58 @@ document.addEventListener("click", ev=>{
   if(a==="selp"){ selP = selP===pid ? null : pid; render(); const b = document.getElementById("sel-"+pid); if(b) b.focus({preventScroll:true});
     const ed = selP && document.querySelector(".editor"); if(ed) ed.scrollIntoView({block:"nearest"}); return; }
   if(a==="posto"){ if(postoScelto && postoScelto!==pid){ scambiaPosti(postoScelto, pid); postoScelto = null; } else postoScelto = postoScelto===pid ? null : pid; render(); return; }
-  if(a==="b-apri"){ basiAperto = true; asinoInMano = false; selP = null; renderBasi(); return; }
-  if(a==="b-fatto"){ basiAperto = false; renderBasi(); render(); return; }
-  if(a==="b-asino"){ asinoInMano = !asinoInMano; renderBasi(); return; }
-  if(a==="b-azzera"){ S.presa = nuovaPresa(); asinoInMano = false; aggiornaBasi(); return; }
-  if(a==="b-togli"){ const k = +el.dataset.k; if(presa().basi[k]){ presa().basi[k] = null; aggiornaBasi(); } else toast("Trascina la moneta su chi ha preso, o tocca il suo nome"); return; }
-  if(a==="b-togliasino"){ presa().asini = presa().asini.filter(v=>v!==pid); aggiornaBasi(); return; }
-  if(a==="b-posto"){ const x = presa();
-    if(asinoInMano){ if(x.asini.includes(pid)) x.asini = x.asini.filter(v=>v!==pid); else daiAsino(pid); }
-    else { const k = x.basi.indexOf(null); if(k<0){ toast("Le tre basi sono già assegnate"); return; } daiBase(k, pid); }
-    aggiornaBasi(); return; }
+  if(a==="indietro"){ indietro(); return; }
+  if(a==="avanti"){ avanti(); return; }
+  if(a==="passo"){ S.passo = el.dataset.k; selP = null; render(); return; }
+  if(a==="avanti-passo"){ const ps = passo(), x = presa();
+    if(ps==="mazziere") S.passo = "gioca";
+    else if(ps==="basi") S.passo = "accuse";
+    else if(x.gioca.length===0) S.passo = "accuse"; // le basi tornano a chi le ha messe
+    else if(x.gioca.length===1){ const g = x.gioca[0]; azione("tutte le basi a "+pname(g), ()=>{ x.basi = [g,g,g]; x.sola = 1; S.passo = "accuse"; }); toast(pname(g)+" gioca da solo: prende tutte le basi"); }
+    else S.passo = basiComplete() ? "accuse" : "basi";
+    render(); return; }
+  if(a==="t-mazziere"){ const primo = !S.mazziere || (S.giro===1 && !S.history.some(r=>r.maz)); // finché non è chiusa una mano, chi dà le carte apre anche il giro
+    azione("dà le carte "+pname(pid), ()=>{ S.mazziere = pid; if(primo){ S.giroDa = pid; S.giro = 1; } S.passo = "gioca"; });
+    render(); return; }
+  if(a==="t-gioca"){ const x = presa(), c = x.gioca.includes(pid);
+    azione(pname(pid)+(c ? " non gioca" : " gioca"), ()=>{
+      if(x.sola){ x.basi = [null,null,null]; delete x.sola; }
+      x.gioca = c ? x.gioca.filter(v=>v!==pid) : x.gioca.concat(pid);
+      if(c) x.basi = x.basi.map(v=>v===pid ? null : v); });
+    render(); return; }
+  if(a==="t-togli"){ togliBase(+el.dataset.k); return; }
+  if(a==="b-togli"){ toast("Tocca il nome di chi ha preso, o trascina la moneta su di lui"); return; }
+  if(a==="t-base"){ const k = presa().basi.indexOf(null); if(k<0){ toast("Le tre basi sono già assegnate: tocca una moneta per toglierla"); return; } assegna(k, pid); return; }
   if(a==="acc"){ const pr = S.presets.find(x=>x.id===el.dataset.id), p = S.players.find(x=>x.id===selP); if(!pr || !p) return;
     const o = ownerOf(pr.id);
     if(o!==p.id){ const why = blockReason(p.id, pr); if(why){ toast(why); return; } }
-    touch(); if(o===p.id) S.accuse[p.id] = S.accuse[p.id].filter(e=>e.presetId!==pr.id);
-    else (S.accuse[p.id] = S.accuse[p.id]||[]).push({presetId:pr.id,label:pr.label,cents:pr.cents});
+    azione((o===p.id ? "tolta " : "")+pr.label+" di "+p.name, ()=>{ if(o===p.id) S.accuse[p.id] = S.accuse[p.id].filter(e=>e.presetId!==pr.id);
+    else (S.accuse[p.id] = S.accuse[p.id]||[]).push({presetId:pr.id,label:pr.label,cents:pr.cents}); });
     render(); const b = document.getElementById("acc-"+pr.id); if(b) b.focus({preventScroll:true}); return; }
-  if(a==="pay"){ touch(); const list = transfers(calc()).list; S.paid = S.paid||{}; const was = isPaid(list,pid);
-    if(was) delete S.paid[pid]; else S.paid[pid] = paySig(list,pid);
+  if(a==="pay"){ let was; azione(()=>pname(pid)+(was ? ": pagamento annullato" : " ha saldato"), ()=>nelGrafo(()=>{ const list = transfers(calc()).list; S.paid = {...S.paid}; was = isPaid(list,pid);
+    if(was) delete S.paid[pid]; else S.paid[pid] = paySig(list,pid); }));
     render(); const g = document.getElementById("pay-"+pid); if(g) g.focus({preventScroll:true});
     toast(was ? pname(pid)+": pagamento annullato" : pname(pid)+" ha saldato"); return; }
-  if(a==="clear"){ S.accuse = {}; S.paid = {}; selP = null; S.sample = false; render(); toast("Accuse azzerate"); return; }
-  if(a==="close"){ if(calc().A===0 && !presaSegnata()) return;
-    const chiudi = ()=>{ const c = calc(), x = presa(); touch();
-      const terza = x.basi[2];
-      S.history.push({ data:giorno(new Date()), time:new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}), val:{base:S.base, custom:{...S.custom}, basi:[...S.basi], asino:S.asino}, A:c.A, basi:[...x.basi], asini:[...x.asini],
-        players:S.players.map(p=>{ const nb = [0,1,2].filter(k=>x.basi[k]===p.id), as = x.asini.includes(p.id) ? 1 : 0;
-          return {id:p.id,name:p.name,ci:p.ci,nu:c.nu[p.id],a:c.a[p.id],acc:(S.accuse[p.id]||[]).map(e=>e.label), nb:nb.map(k=>k+1), b:nb.reduce((t,k)=>t+S.basi[k],0), as,
-            an:!terza ? 0 : (p.id===terza ? x.asini.length*S.asino : 0) - as*S.asino}; }) });
-      S.accuse = {}; S.presa = nuovaPresa(); S.paid = {}; selP = null; render(); toast("Mano "+S.history.length+" salvata"); };
-    if(presa().basi.every(Boolean)) chiudi(); else confirmTwice("closebtn","Chiudi mano",chiudi);
+  if(a==="clear"){ if(!OSPITE) return; S.accuse = {}; S.paid = {}; selP = null; render(); toast("Accuse azzerate"); return; }
+  if(a==="close"){ if(armed!=="closebtn" && !S.mazziere && !presa().gioca.length){ chiudiMano(); return; }
+    if(basiComplete()) chiudiMano();
+    else confirmTwice("closebtn","Chiudi mano",chiudiMano, presa().gioca.length ? "Mancano delle basi: tocca ancora per chiudere" : "Non ha giocato nessuno? Tocca ancora");
     return; }
   if(a==="astro-open"){ astroApri(); return; }
-  if(a==="chiudi-serata"){ confirmTwice("seratabtn","🌙 Chiudi serata",chiudiSerata); return; }
+  if(a==="chiudi-serata"){ const m = manoDelGiro(), manca = m>1 ? S.players.length-m+1 : 0;
+    confirmTwice("seratabtn","🌙 Chiudi serata",chiudiSerata, manoInCorso() ? "La mano in corso andrà persa: tocca ancora" : manca ? (manca===1 ? "Manca 1 mano a fine giro: tocca ancora" : "Mancano "+manca+" mani a fine giro: tocca ancora") : ""); return; }
+  if(a==="serata-elimina"){ const id = el.dataset.id; confirmTwice("del-"+id,"Elimina",()=>{ S.serate = serate().filter(x=>x.id!==id); render(); toast("Serata eliminata"); },"Per sempre: tocca ancora"); return; }
   if(a==="riapri-serata"){ confirmTwice("riapribtn","↩︎ Riapri l'ultima serata",riapriSerata); return; }
   if(a==="serata-apri"){ const x = serate().find(y=>y.id===el.dataset.id); if(x) astroApri(x); return; }
   if(a==="astro-close"){ astroChiudi(); return; }
   if(a==="astro-share"){ astroCondividi(); return; }
-  if(a==="undo"){ if(!S.history.length) return;
-    if(Object.values(S.accuse).some(x=>x.length) || presaSegnata()) confirmTwice("undobtn", el.textContent, riapriMano); else riapriMano(); return; }
-  if(a==="wipehist"){ confirmTwice("wipehist","Cancella classifica",()=>{ S.history=[]; render(); toast("Classifica cancellata"); }); return; }
+  if(a==="wipehist"){ confirmTwice("wipehist","Cancella classifica",()=>{ S.history=[]; tavoloVuoto(); render(); toast("Classifica cancellata"); }); return; }
   if(a==="color"){ const p = S.players.find(x=>x.id===pid); const used = new Set(S.players.map(x=>x.ci)); let k = p.ci; for(let i=1;i<=NCOL;i++){ const c2 = (p.ci+i)%NCOL; if(!used.has(c2)){ k = c2; break; } } p.ci = k; render(); return; }
   if(a==="back"){ const q = gone().find(p=>p.id===pid); if(!q) return; touch();
     const ci = typeof q.ci==="number" && !S.players.some(p=>p.ci===q.ci) ? q.ci : freeColor();
-    S.players.push({id:q.id, name:q.name, ci}); S.out = (S.out||[]).filter(p=>p.id!==pid); render(); toast(q.name+" è di nuovo al tavolo"); return; }
-  if(a==="addplayer"){ touch(); S.players.push({id:uid(), name:newName(), ci:freeColor()}); render(); return; }
-  if(a==="delp"){ if(S.players.length<=2) return; touch(); const q = S.players.find(p=>p.id===pid); S.out = (S.out||[]).filter(p=>p.id!==pid).concat({id:q.id, name:q.name, ci:q.ci}); S.players = S.players.filter(p=>p.id!==pid); delete S.accuse[pid]; togliDallaPresa(pid); if(selP===pid) selP = null; render(); return; }
+    S.players.push({id:q.id, name:q.name, ci}); S.out = (S.out||[]).filter(p=>p.id!==pid); S.ultimi = null; scordaPassi(); render(); toast(q.name+" è di nuovo al tavolo"); return; }
+  if(a==="addplayer"){ touch(); S.players.push({id:uid(), name:newName(), ci:freeColor()}); S.ultimi = null; scordaPassi(); render(); return; }
+  if(a==="delp"){ if(S.players.length<=2) return; touch(); const q = S.players.find(p=>p.id===pid); S.out = (S.out||[]).filter(p=>p.id!==pid).concat({id:q.id, name:q.name, ci:q.ci}); togliDalTavolo(pid); S.players = S.players.filter(p=>p.id!==pid); delete S.accuse[pid]; if(selP===pid) selP = null; render(); return; }
   if(a==="expfmt"){ expFmt = el.dataset.f; render(); return; }
   if(a==="copy"){ const ta = document.getElementById("exp"); const t = ta.value;
     (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t) : Promise.reject()).then(()=>toast("Copiato negli appunti"))
@@ -4214,7 +4328,6 @@ document.addEventListener("change", ev=>{
 });
 document.addEventListener("keydown", ev=>{
   if((ev.key==="Enter" || ev.key===" ") && ev.target.closest && ev.target.closest('[data-act="pay"]')){ ev.preventDefault(); ev.target.closest('[data-act="pay"]').dispatchEvent(new MouseEvent("click",{bubbles:true})); return; }
-  if(ev.key==="Escape" && basiAperto){ basiAperto = false; renderBasi(); render(); return; }
   if(ev.key==="Escape" && chkOpen){ chkOpen = false; if(fxStop) fxStop(); renderChk(); return; }
 });
 
