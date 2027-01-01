@@ -348,12 +348,15 @@ nav button[aria-current="page"]{color:var(--accent)}
 /* Tavolo in cerchio */
 .tavolo{position:relative; width:100%}
 .posto{position:absolute; transform:translate(-50%,-50%); width:72px; display:flex; justify-content:center}
-.sedia{position:relative; width:72px; min-height:50px; padding:4px 2px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; font-weight:700; font-size:13px; line-height:1.15; text-align:center; overflow-wrap:anywhere; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
-.sedia .dot{width:8px; height:8px}
+.sedia{position:relative; width:72px; min-height:50px; padding:12px 2px 7px; border-radius:14px; border:1.5px solid var(--line); background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; font-weight:700; font-size:13px; line-height:1.15; text-align:center; overflow-wrap:anywhere; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+.sedia .dot{position:absolute; top:6px; left:50%; margin-left:-9px; width:18px; height:3px; border-radius:2px}
 .sedia .pa{font-size:10.5px; font-weight:700; line-height:1.15}
 .sedia.has{border-color:var(--pc); background:color-mix(in srgb, var(--pc) 16%, var(--surface))}
 .sedia.cur{border-color:var(--pc); box-shadow:0 0 0 3px var(--pc)}
 .centro{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; gap:10px; text-align:center; width:calc(100% - 156px)}
+.tavolo.fitto .pa{font-size:9.5px; letter-spacing:-.02em}
+.esiti .tanti{grid-column:1/-1; display:flex; gap:8px; align-items:center; font-size:12px}
+.esiti .tanti .somaro{flex:none}
 .tavolo.fitto .sedia{width:62px; font-size:12px; border-radius:11px}
 .sposta [data-drag]{touch-action:none; cursor:grab}
 /* Mano sul tavolo: passi, segnalini, monete */
@@ -363,25 +366,31 @@ nav button[aria-current="page"]{color:var(--accent)}
 .frecce button{width:46px; height:44px; border-radius:12px; border:1.5px solid var(--line); background:var(--surface); display:flex; align-items:center; justify-content:center; padding:0}
 .frecce svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round}
 .frecce button[disabled]{opacity:.35; cursor:not-allowed}
-.passi{display:grid; grid-template-columns:repeat(4,1fr); gap:4px; background:var(--bg); border-radius:12px; padding:4px}
+.passi{display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:4px; background:var(--bg); border-radius:12px; padding:4px}
 .passi button{min-height:40px; padding:0 2px; border:0; border-radius:9px; background:transparent; font-size:13px; font-weight:600; color:var(--muted)}
 .passi button[aria-current]{background:var(--accent); color:var(--accent-ink); font-weight:700}
 .tavolo .sedia{touch-action:manipulation}
 .tavolo [data-drag^="moneta"], .fantasma{touch-action:none}
 .sedia.fuori{opacity:.5}
-.segni{position:absolute; left:50%; bottom:-11px; transform:translateX(-50%); display:flex; gap:2px; pointer-events:none}
-.segni span{font-size:15px; line-height:1; background:var(--surface); border:1.5px solid var(--line); border-radius:9px; padding:2px 4px}
-.segni .da{border-color:var(--accent); background:var(--accent-soft)}
-.presi.fermi{pointer-events:none}
+.segno{position:absolute; top:-9px; width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; pointer-events:none; box-shadow:0 0 0 2px var(--surface)}
+.segno svg, .leg svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+.segno.da{left:-5px; background:var(--accent); color:var(--accent-ink)}
+.segno.via{right:-5px; background:var(--ink); color:var(--surface)}
+.leg{display:inline-flex; vertical-align:-4px; width:22px; height:22px; border-radius:50%; align-items:center; justify-content:center; background:var(--accent); color:var(--accent-ink)}
+.leg.via{background:var(--ink); color:var(--surface)}
+.esiti{display:grid; grid-template-columns:auto minmax(0,1fr); gap:5px 8px; align-items:center; text-align:left; font-size:13px; font-weight:600; line-height:1.25; max-width:100%}
+.esiti .k{display:flex; gap:2px; justify-content:flex-end}
+.esiti .moneta{width:24px; height:24px; font-size:10px; border-width:1.5px}
+.esiti .somaro{width:24px; height:24px; font-size:14px}
 .centro .btn{min-height:44px}
 .monete{display:flex; align-items:center; justify-content:center; gap:4px; min-height:62px}
 .moneta{border-radius:50%; border:2px solid #9a7412; background:radial-gradient(circle at 35% 30%, #ffe9a3, #e3b12f 70%); color:#3d2b00; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.05; font-weight:800; font-size:11px; padding:0; flex:none; -webkit-user-select:none; user-select:none}
 .moneta.m0{width:54px; height:54px; font-size:13px} .moneta.m1{width:48px; height:48px; font-size:12px} .moneta.m2{width:42px; height:42px}
 .moneta.via{opacity:.18; border-style:dashed}
 .somaro{border-radius:50%; border:1.5px solid #6b5a48; background:#efe6da; color:#222; display:flex; align-items:center; justify-content:center; padding:0; -webkit-user-select:none; user-select:none}
-.presi{position:absolute; left:50%; top:-15px; transform:translateX(-50%); display:flex; gap:1px}
-.presi .moneta{width:29px; height:29px; font-size:11px; border-width:1.5px}
-.presi .somaro{width:29px; height:29px; font-size:16px}
+.presi{position:absolute; left:50%; bottom:-17px; transform:translateX(-50%); display:flex; gap:1px}
+.presi .moneta{width:27px; height:27px; font-size:11px; border-width:1.5px}
+.presi .somaro{width:27px; height:27px; font-size:15px}
 .fantasma{position:fixed; z-index:90; transform:translate(-50%,-50%) scale(1.15); pointer-events:none; filter:drop-shadow(0 6px 8px rgba(0,0,0,.4))}
 .fantasma.sedia{width:72px}
 .sedia.sotto, .posto.sotto .sedia{box-shadow:0 0 0 4px var(--accent)}
@@ -3249,6 +3258,11 @@ function blockReason(pid, pr){
   return "";
 }
 /* ---------- Tavolo in cerchio ---------- */
+// Il carattere si adatta alla parola più lunga, così i nomi non si spezzano a metà.
+function nomeSedia(p){
+  const w = S.players.length>11 ? 54 : 64, l = Math.max(...p.name.split(/\s+/).map(x=>x.length)), f = Math.max(9, Math.min(S.players.length>11 ? 12 : 13, w/(l*.61)));
+  return `<span style="font-size:${f.toFixed(1)}px">${esc(p.name)}</span>`;
+}
 // Posti equidistanti lungo un'ellisse, il primo in basso, poi in senso antiorario.
 function postiTavolo(n, H){
   const W = Math.min(window.innerWidth-62, 460), rx = (W-72)/2, ry = (H-56)/2, N = 720, lun = [0];
@@ -3268,7 +3282,9 @@ const moneta = (k, extra="") => `<button class="moneta m${k}" data-act="b-togli"
 /* ---------- La mano, passo per passo ---------- */
 // S.passo: "mazziere" -> "gioca" -> "basi" -> "accuse". S.mazziere dà le carte e mette le basi; S.giroDa ha iniziato il giro; S.giro è il numero del giro.
 const PASSI = [["mazziere","Chi dà"],["gioca","Chi gioca"],["basi","Basi"],["accuse","Accuse"]];
-const passo = () => OSPITE ? "accuse" : S.passo || (S.mazziere ? "gioca" : "mazziere");
+// "Chi dà" serve solo nella prima mano della serata: poi le carte girano da sole.
+const primaMano = () => !S.mazziere || (S.giro===1 && !S.history.some(r=>r.maz));
+const passo = () => OSPITE ? "accuse" : S.passo==="mazziere" && !primaMano() ? "gioca" : S.passo || (S.mazziere ? "gioca" : "mazziere");
 const dopoDi = id => S.players[(posto(id)+1) % S.players.length].id; // i posti sono già in senso antiorario
 function manoDelGiro(){ const n = S.players.length, a = posto(S.mazziere), b = posto(S.giroDa); return a<0 || b<0 ? 0 : (a-b+n)%n+1; }
 function daiBase(k, pid){
@@ -3353,7 +3369,7 @@ function scambiaPosti(a, b){
 let postoScelto = null;
 function renderPosti(){
   return `<section class="card sposta"><h2>Posti a tavola</h2><p class="small muted">Trascina un nome sopra un altro per scambiarli (o toccali uno dopo l'altro). Chi è in basso sei tu. Il giro va in senso antiorario.</p>
-    ${tavolo(altezzaTavolo(), p=>`<button class="sedia ${postoScelto===p.id?"cur":""}" style="--pc:${col(p)}" data-act="posto" data-pid="${p.id}" data-drag="sedia:${p.id}"><span class="dot"></span><span>${esc(p.name)}</span></button>`)}</section>`;
+    ${tavolo(altezzaTavolo(), p=>`<button class="sedia ${postoScelto===p.id?"cur":""}" style="--pc:${col(p)}" data-act="posto" data-pid="${p.id}" data-drag="sedia:${p.id}"><span class="dot"></span>${nomeSedia(p)}</button>`)}</section>`;
 }
 /* ---------- Trascinamento (dito o mouse) ---------- */
 let trascina = null;
@@ -3392,11 +3408,18 @@ document.addEventListener("pointercancel", fineTrascina);
 
 function assegna(k, pid){ const m = azione((k+1)+"ª base a "+pname(pid), ()=>daiBase(k, pid)); render(); if(m) toast(m); }
 function togliBase(k){ const di = presa().basi[k]; if(!di) return; azione("tolta la "+(k+1)+"ª base a "+pname(di), ()=>{ presa().basi[k] = null; S.passo = "basi"; }); render(); }
-function segniTavolo(i){ // 🃏 chi dà le carte, 🚩 dove è iniziato il giro
-  const t = OSPITE ? (S.live && S.live.tav) : [S.giro||0, 0, posto(S.mazziere), posto(S.giroDa)];
+const SVG_CARTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="11" height="15" rx="2"/><path d="M6 7.500L4.500 8a1.500 1.500 0 0 0-1 1.900l3 9.600a1.500 1.500 0 0 0 1.900 1l2.600-.8"/></svg>`;
+const SVG_VIA = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 4.500h12l-3 4 3 4H6"/></svg>`;
+function segniTavolo(i){ // angolo sinistro: chi dà le carte; angolo destro: dove è iniziato il giro
+  const t = OSPITE ? (S.live && S.live.tav) : [S.mazziere ? S.giro : 0, 0, posto(S.mazziere), posto(S.giroDa)];
   if(!t || !t[0]) return "";
-  const da = t[2]===i, via = t[3]===i;
-  return da || via ? `<span class="segni">${da?`<span class="da" role="img" aria-label="Dà le carte">🃏</span>`:""}${via?`<span role="img" aria-label="Il giro è iniziato qui">🚩</span>`:""}</span>` : "";
+  return (t[2]===i ? `<span class="segno da" role="img" aria-label="Dà le carte">${SVG_CARTE}</span>` : "") + (t[3]===i ? `<span class="segno via" role="img" aria-label="Il giro è iniziato qui">${SVG_VIA}</span>` : "");
+}
+// Alle accuse, basi e asini stanno al centro: nei riquadri restano solo nome e accuse.
+function esitiBasi(){
+  const x = presa(), chi = [...new Set(x.basi.filter(Boolean))], as = asini(); if(!chi.length) return "";
+  const ciuccio = `<span class="somaro" role="img" aria-label="Asini">🫏</span>`, nomi = as.map(id=>esc(pname(id))).join(", ");
+  return `<div class="esiti">${chi.map(id=>`<span class="k">${[0,1,2].filter(k=>x.basi[k]===id).map(k=>`<span class="moneta">${k+1}ª</span>`).join("")}</span><span>${esc(pname(id))}</span>`).join("")}${!as.length ? "" : as.length>3 ? `<span class="tanti">${ciuccio}<span>${nomi}</span></span>` : `<span class="k">${ciuccio}</span><span>${nomi}</span>`}</div>`;
 }
 function centroTavolo(ps){
   const x = presa(), n = x.gioca.length, sotto = t => `<span class="small muted">${t}</span>`;
@@ -3404,7 +3427,7 @@ function centroTavolo(ps){
   if(ps==="gioca") return `<b>Chi gioca?</b>${sotto(n ? (n===1 ? "1 giocatore: prende tutte le basi" : n+" giocatori") : "Tocca chi partecipa alle prese")}<button class="btn ${n?"primary":""}" data-act="avanti-passo">${n ? "Avanti" : "Nessuno gioca"}</button>`;
   if(ps==="basi"){ const k = x.basi.indexOf(null);
     return `<div class="monete">${[0,1,2].map(k=>x.basi[k] ? `<span class="moneta m${k} via" aria-hidden="true">${k+1}ª</span>` : moneta(k)).join("")}</div>${k<0 ? `<button class="btn primary" data-act="avanti-passo">Avanti</button>` : sotto(`Tocca chi ha preso la <b>${k+1}ª</b>, o trascina la moneta`)}`; }
-  return sotto("Tocca chi ha accusato");
+  return sotto("Tocca chi ha accusato")+(OSPITE ? "" : esitiBasi());
 }
 function renderTavolo(){
   const ps = passo(), x = presa(), as = asini(), sel = ps==="accuse" ? S.players.find(p=>p.id===selP) : null;
@@ -3412,10 +3435,9 @@ function renderTavolo(){
     const acc = ps==="accuse" ? S.accuse[p.id]||[] : [], gioca = x.gioca.includes(p.id), mie = [0,1,2].filter(k=>x.basi[k]===p.id), asino = as.includes(p.id);
     const su = ps==="accuse" ? acc.length : ps==="mazziere" ? S.mazziere===p.id : gioca;
     const attr = ps==="accuse" ? `data-act="selp" aria-expanded="${selP===p.id}"` : ps==="gioca" ? `data-act="t-gioca" aria-pressed="${gioca}"` : ps==="basi" ? `data-act="t-base"` : `data-act="t-mazziere" aria-pressed="${!!su}"`;
-    const fermi = ps!=="basi";
-    return `<button class="sedia ${su?"has":""} ${ps==="basi" && !gioca?"fuori":""} ${ps==="accuse" && selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-pid="${p.id}" ${attr}><span class="dot"></span><span>${esc(p.name)}</span>${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>
-      ${mie.length || asino ? `<span class="presi ${fermi?"fermi":""}">${mie.map(k=>fermi ? `<span class="moneta" role="img" aria-label="${k+1}ª base">${k+1}ª</span>` : `<button class="moneta" data-act="t-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la ${k+1}ª base a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<span class="somaro" role="img" aria-label="Asino">🫏</span>`:""}</span>` : ""}${segniTavolo(i)}`; };
-  let h = `<section class="card ask">${OSPITE ? `<h2>Chi ha accusato?</h2>` : `<div class="passi" role="group" aria-label="Passi della mano">${PASSI.map(([k,l])=>`<button data-act="passo" data-k="${k}" ${ps===k?'aria-current="step"':""}>${l}</button>`).join("")}</div>`}
+    return `<button class="sedia ${su?"has":""} ${ps==="basi" && !gioca?"fuori":""} ${ps==="accuse" && selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-pid="${p.id}" ${attr}><span class="dot"></span>${nomeSedia(p)}${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>
+      ${ps==="basi" && (mie.length || asino) ? `<span class="presi">${mie.map(k=>`<button class="moneta" data-act="t-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la ${k+1}ª base a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<span class="somaro" role="img" aria-label="Asino">🫏</span>`:""}</span>` : ""}${segniTavolo(i)}`; };
+  let h = `<section class="card ask">${OSPITE ? `<h2>Chi ha accusato?</h2>` : `<div class="passi" role="group" aria-label="Passi della mano">${PASSI.filter(([k])=>k!=="mazziere" || primaMano()).map(([k,l])=>`<button data-act="passo" data-k="${k}" ${ps===k?'aria-current="step"':""}>${l}</button>`).join("")}</div>`}
     ${tavolo(altezzaTavolo(), sedia, centroTavolo(ps))}`;
   if(sel) h += `<div class="editor" style="--pc:${col(sel)}"><p class="small"><b>${esc(sel.name)}</b>: tocca un'accusa per metterla o toglierla</p>
     ${[false,true].map(x=>{ const list = attive().filter(pr=>!!pr.extra===x); return !list.length ? "" : (x?`<p class="small muted">Accuse extra</p>`:"") + `<div class="agrid">${list.map(pr=>{ const o = ownerOf(pr.id), on = o===sel.id, why = on ? "" : blockReason(sel.id, pr);
@@ -3447,7 +3469,7 @@ function renderMano(){
   if(OSPITE) return h + `<button class="btn" data-act="clear" ${c.A===0?"disabled":""}>Azzera per la prossima mano</button>`;
   h += `<section class="card"><details><summary>Come funziona</summary><div class="body">
     <p><b>La mano.</b> Scegli chi dà le carte (solo la prima volta), tocca chi gioca, poi chi prende la 1ª, la 2ª e la 3ª base. Chi ha giocato senza prendere diventa asino 🫏 da solo, e si passa alle accuse. I tasti sopra il cerchio servono per tornare su un passo.</p>
-    <p><b>Il giro.</b> 🃏 è chi dà le carte, 🚩 dove è iniziato il giro. Dopo <b>Chiudi mano</b> le carte passano al successivo, in senso antiorario.</p>
+    <p><b>Il giro.</b> <span class="leg">${SVG_CARTE}</span> è chi dà le carte, <span class="leg via">${SVG_VIA}</span> dove è iniziato il giro. Dopo <b>Chiudi mano</b> le carte passano al successivo, in senso antiorario.</p>
     <p><b>Le frecce.</b> Annullano e rifanno un passo alla volta, anche la chiusura di una mano. La classifica conta già la mano in corso, quindi segue ogni passo.</p>
     <p><b>Basi e asini</b> si pagano in monete e non sono nel grafo. In classifica le basi le paga chi dà le carte; ogni asino paga chi ha preso la 3ª base.</p>
     <p><b>Chi paga chi.</b> Riguarda solo le accuse.</p>
@@ -3968,7 +3990,7 @@ function renderClassifica(){
   h += `<section class="card"><h2>Mani giocate</h2><div class="rounds">
     ${S.history.slice().reverse().map((r,k)=>{ const idx = S.history.length-k;
       return `<div class="round"><div class="li" style="border:0;padding:0"><b>Mano ${idx}</b><span class="small muted num">${esc(r.time)} · accuse ${eur(r.A)}</span></div>
-      ${r.maz ? `<p class="small muted">${r.giro}º giro, mano ${r.mano}/${r.players.length} · 🃏 ${esc((r.players.find(p=>p.id===r.maz)||{}).name||"")}</p>` : ""}
+      ${r.maz ? `<p class="small muted">${r.giro}º giro, mano ${r.mano}/${r.players.length} · dà le carte ${esc((r.players.find(p=>p.id===r.maz)||{}).name||"")}</p>` : ""}
       <div class="mini">${r.players.filter(p=>p.nu!==0).map(p=>`<span class="${p.nu>0?"g":"l"} num">${esc(p.name)} ${eur(p.nu,true)}</span>`).join("")}</div>
       ${conPresa([r]) ? `<p class="small muted">${(r.basi||[]).map((id,i)=>{ const p = r.players.find(q=>q.id===id); return p ? (i+1)+"ª "+esc(p.name) : ""; }).filter(Boolean).concat((r.asini||[]).length ? ["🫏 "+r.players.filter(p=>p.as).map(p=>esc(p.name)).join(", ")] : []).join(" · ")}</p>` : ""}</div>`; }).join("")}
     </div>
@@ -4251,7 +4273,7 @@ document.addEventListener("click", ev=>{
     else if(x.gioca.length===1){ const g = x.gioca[0]; azione("tutte le basi a "+pname(g), ()=>{ x.basi = [g,g,g]; x.sola = 1; S.passo = "accuse"; }); toast(pname(g)+" gioca da solo: prende tutte le basi"); }
     else S.passo = basiComplete() ? "accuse" : "basi";
     render(); return; }
-  if(a==="t-mazziere"){ const primo = !S.mazziere || (S.giro===1 && !S.history.some(r=>r.maz)); // finché non è chiusa una mano, chi dà le carte apre anche il giro
+  if(a==="t-mazziere"){ const primo = primaMano(); // finché non è chiusa una mano, chi dà le carte apre anche il giro
     azione("dà le carte "+pname(pid), ()=>{ S.mazziere = pid; if(primo){ S.giroDa = pid; S.giro = 1; } S.passo = "gioca"; });
     render(); return; }
   if(a==="t-gioca"){ const x = presa(), c = x.gioca.includes(pid);
