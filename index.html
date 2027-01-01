@@ -3305,7 +3305,7 @@ const dopoDi = id => S.players[(posto(id)+1) % S.players.length].id; // i posti 
 function manoDelGiro(){ const n = S.players.length, a = posto(S.mazziere), b = posto(S.giroDa); return a<0 || b<0 ? 0 : (a-b+n)%n+1; }
 function daiBase(k, pid){
   const x = presa(); let msg = "";
-  if(!x.gioca.includes(pid)){ x.gioca.push(pid); msg = pname(pid)+(incrociano().includes(pid) ? " incrociava: ora gioca" : " non era tra chi gioca: aggiunto"); x.incrocia = incrociano().filter(v=>v!==pid); }
+  if(!x.gioca.includes(pid)){ x.gioca.push(pid); msg = pname(pid)+" non era tra chi gioca: aggiunto"; }
   x.basi[k] = pid; delete x.sola;
   if(basiComplete()){ S.passo = "accuse"; const a = asini(); msg = a.length ? "🫏 "+elenco(a.map(pname)) : "Nessun asino"; }
   return msg;
@@ -3408,7 +3408,7 @@ document.addEventListener("pointermove", ev=>{
   trascina.ombra.style.left = ev.clientX+"px"; trascina.ombra.style.top = ev.clientY+"px";
   const s = sottoIlDito(ev);
   document.querySelectorAll(".posto.sotto").forEach(e=>{ if(e!==s) e.classList.remove("sotto"); });
-  if(s) s.classList.add("sotto");
+  if(s && !(trascina.tipo==="moneta" && incrociano().includes(s.dataset.seat))) s.classList.add("sotto"); // chi incrocia non prende basi
 }, {passive:false});
 document.addEventListener("pointerup", ev=>{
   if(!trascina) return;
@@ -3422,7 +3422,9 @@ document.addEventListener("pointerup", ev=>{
 });
 document.addEventListener("pointercancel", fineTrascina);
 
-function assegna(k, pid){ const m = azione((k+1)+"ª base a "+pname(pid), ()=>daiBase(k, pid)); render(); if(m) toast(m); }
+function assegna(k, pid){
+  if(incrociano().includes(pid)){ toast(pname(pid)+" ha incrociato: non può prendere basi"); return; }
+  const m = azione((k+1)+"ª base a "+pname(pid), ()=>daiBase(k, pid)); render(); if(m) toast(m); }
 function togliBase(k){ const di = presa().basi[k]; if(!di) return; azione("tolta la "+(k+1)+"ª base a "+pname(di), ()=>{ presa().basi[k] = null; S.passo = "basi"; }); render(); }
 const SVG_CARTE = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="4" width="11" height="15" rx="2"/><path d="M6 7.500L4.500 8a1.500 1.500 0 0 0-1 1.900l3 9.600a1.500 1.500 0 0 0 1.900 1l2.600-.8"/></svg>`;
 const SVG_INCROCIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect class="dietro" x="1" y="7" width="22" height="10" rx="1.500"/><rect x="7" y="1" width="10" height="22" rx="1.500"/><path d="M12 8.500l2.800 3.500-2.800 3.500-2.800-3.500z"/></svg>`;
@@ -3454,7 +3456,7 @@ function renderTavolo(){
     const acc = ps==="accuse" ? S.accuse[p.id]||[] : [], gioca = x.gioca.includes(p.id), mie = [0,1,2].filter(k=>x.basi[k]===p.id), asino = as.includes(p.id), croce = ps!=="mazziere" && incrociano().includes(p.id);
     const fuori = ps==="basi" ? !gioca : ps==="accuse" && !puoAccusare(p.id), stato = gioca ? "gioca" : croce ? "incrocia" : "non gioca";
     const su = ps==="accuse" ? acc.length : ps==="mazziere" ? S.mazziere===p.id : gioca;
-    const attr = ps==="accuse" ? `data-act="selp" aria-expanded="${selP===p.id}" ${fuori?`aria-disabled="true"`:""}` : ps==="gioca" ? `data-act="t-gioca" aria-label="${esc(p.name)}: ${stato}"` : ps==="basi" ? `data-act="t-base"` : `data-act="t-mazziere" aria-pressed="${!!su}"`;
+    const attr = ps==="accuse" ? `data-act="selp" aria-expanded="${selP===p.id}" ${fuori?`aria-disabled="true"`:""}` : ps==="gioca" ? `data-act="t-gioca" aria-label="${esc(p.name)}: ${stato}"` : ps==="basi" ? `data-act="t-base" ${croce?`aria-disabled="true"`:""}` : `data-act="t-mazziere" aria-pressed="${!!su}"`;
     return `<button class="sedia ${su?"has":""} ${fuori?"fuori":""} ${croce?"croce":""} ${ps==="accuse" && selP===p.id?"cur":""}" id="sel-${p.id}" style="--pc:${col(p)}" data-pid="${p.id}" ${attr}><span class="dot"></span>${nomeSedia(p)}${acc.length?`<span class="pa">${acc.map(e=>esc(e.label)).join(" + ")}</span>`:""}</button>
       ${ps==="basi" && (mie.length || asino) ? `<span class="presi">${mie.map(k=>`<button class="moneta" data-act="t-togli" data-k="${k}" data-drag="moneta:${k}" aria-label="Togli la ${k+1}ª base a ${esc(p.name)}">${k+1}ª</button>`).join("")}${asino?`<span class="somaro" role="img" aria-label="Asino">🫏</span>`:""}</span>` : croce ? `<span class="presi cr" style="--pc:${col(p)}"><span class="incrocio" role="img" aria-label="Incrocia">${SVG_INCROCIO}</span></span>` : ""}${segniTavolo(i)}`; };
   let h = `<section class="card ask">${OSPITE ? `<h2>Chi ha accusato?</h2>` : `<div class="passi" role="group" aria-label="Passi della mano">${PASSI.filter(([k])=>k!=="mazziere" || primaMano()).map(([k,l])=>`<button data-act="passo" data-k="${k}" ${ps===k?'aria-current="step"':""}>${l}</button>`).join("")}</div>`}
@@ -3489,7 +3491,7 @@ function renderMano(){
   if(OSPITE) return h + `<button class="btn" data-act="clear" ${c.A===0?"disabled":""}>Azzera per la prossima mano</button>`;
   h += `<section class="card"><details><summary>Come funziona</summary><div class="body">
     <p><b>La mano.</b> Scegli chi dà le carte (solo la prima volta), tocca chi gioca (due tocchi se incrocia <span class="leg"><span class="incrocio">${SVG_INCROCIO}</span></span>, tre se lascia), poi chi prende la 1ª, la 2ª e la 3ª base. Chi ha giocato senza prendere diventa asino 🫏 da solo, e si passa alle accuse. I tasti sopra il cerchio servono per tornare su un passo.</p>
-    <p><b>Chi accusa.</b> Solo chi ha giocato o incrociato. Chi incrocia non deve per forza accusare: l'accusa può scadere.</p>
+    <p><b>Chi accusa.</b> Solo chi ha giocato o incrociato. Chi incrocia non deve per forza accusare, perché l'accusa può scadere; non prende basi e non va asino.</p>
     <p><b>Il giro.</b> <span class="leg">${SVG_CARTE}</span> è chi dà le carte, <span class="leg via">${SVG_VIA}</span> dove è iniziato il giro. Dopo <b>Chiudi mano</b> le carte passano al successivo, in senso antiorario.</p>
     <p><b>Le frecce.</b> Annullano e rifanno un passo alla volta, anche la chiusura di una mano. La classifica conta già la mano in corso, quindi segue ogni passo.</p>
     <p><b>Basi e asini</b> si pagano in monete e non sono nel grafo. In classifica le basi le paga chi dà le carte; ogni asino paga chi ha preso la 3ª base.</p>
