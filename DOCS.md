@@ -39,6 +39,10 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 - Comandi: ◀︎ ▶︎ un passo (anche frecce), ⏮︎ ⏭︎ mano, play/pausa, velocità 1×/2×/½×, barra.
 - "🎬 Video": `videoFotogramma()` ridisegna i passi su canvas 720×1280, `MediaRecorder` registra in tempo reale (mp4, altrimenti webm), senza audio, alla velocità scelta. Se cambia l'aspetto del replay, aggiornare anche il disegno su canvas.
 
+## Correzione di chi fa carte
+- "✏️ Chi fa carte" su una serata chiusa: `mazziereATurno()` riscrive `maz`, `giroDa`, `giro`, `mano` (rotazione di un posto a mano), con anteprima dei saldi. L'originale resta in `x.originale` ("Torna com'era"). Dopo, la serata va risalvata su iCloud.
+- Nel replay i pagamenti delle accuse usano `pagamenti()` (gli stessi dell'app).
+
 ## Codice
 - Valori: `S.base` per le piccole; le altre = base x `MULT` salvo `S.custom`; `ricalcola()`, `migra()`. `renderValori()` per chi tiene il tavolo, `renderValoriOspite()` in sola lettura.
 - `valuta()` riconosce le accuse, `COMBO` testi ed esempi, `MAZZO` immagini base64 (righe lunghissime: filtrale quando leggi).

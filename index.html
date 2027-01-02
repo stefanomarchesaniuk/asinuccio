@@ -413,6 +413,7 @@ nav button[aria-current="page"]{color:var(--accent)}
 .rp-saldo{font-size:11px; font-weight:600}
 .rp-delta{position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:11px; font-weight:800; padding:1px 6px; border-radius:999px; white-space:nowrap; z-index:1}
 .rp-delta.su{background:var(--gain-soft); color:var(--gain)} .rp-delta.giu{background:var(--loss-soft); color:var(--loss)}
+.rp-paga{font-size:12px; font-weight:700; line-height:1.5}
 .rp-grande{font-family:var(--font-display); font-size:22px}
 .rp-comandi{position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:6px; align-items:center}
 .rp-comandi input{width:100%; max-width:500px; accent-color:var(--accent)}
@@ -420,7 +421,8 @@ nav button[aria-current="page"]{color:var(--accent)}
 .rp-tasti .btn{flex:1; padding:0; min-width:0; touch-action:manipulation}
 .rp-tasti .btn.primary{flex:1.6}
 .rp-leg{display:flex; gap:18px}
-.rp-video{margin-left:auto}
+.rp-video{margin-left:auto; flex:none; white-space:nowrap; padding:0 12px}
+.maz-box{width:100%; max-width:420px; max-height:100%; overflow:auto}
 #video-serata{position:fixed; inset:0; z-index:95; background:rgba(0,0,0,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); text-align:center}
 #video-serata canvas{width:auto; max-width:100%; height:62vh; border-radius:14px}
 #video-serata p{color:#fff}
@@ -3102,8 +3104,8 @@ function transfers(c){
   if(ultimaDivisione.key!==key) ultimaDivisione = {key, out:pagamenti(c)};
   return ultimaDivisione.out;
 }
-function pagamenti(c){
-  const ps = S.players.filter(p=>c.nu[p.id]!==0).map(p=>({p, v:c.nu[p.id]}));
+function pagamenti(c, al=S.players){
+  const ps = al.filter(p=>c.nu[p.id]!==0).map(p=>({p, v:c.nu[p.id]}));
   const base = minTransfers(ps);
   const volte = new Set(base.list.filter(t=>protetto(t.from)).map(t=>t.from)).size;
   if(ps.length>12 || pagatiDaProtetti(base.list)===volte) return base; // nessun protetto divide
@@ -3942,9 +3944,10 @@ function rpPassi(r, h){
   conAcc.forEach(p=>{ v.acc.push(p.id); passo("accusa", p.name+": "+p.acc.join(" + ")); });
   const fine = contributi(r), resto = {}, f = [];
   r.players.forEach(p=>{ const d = fine[p.id].tot-(delta[p.id]||0); if(Math.abs(d)>1e-6) resto[p.id] = d; });
-  const dare = r.players.filter(p=>p.nu<0).map(p=>[p.id,-p.nu]), avere = r.players.filter(p=>p.nu>0).map(p=>[p.id,p.nu]);
-  for(let i=0,j=0; i<dare.length && j<avere.length;){ const q = Math.min(dare[i][1], avere[j][1]); f.push([dare[i][0], avere[j][0]]); dare[i][1] -= q; avere[j][1] -= q; if(!dare[i][1]) i++; if(!avere[j][1]) j++; }
+  const paga = pagamenti({nu:Object.fromEntries(r.players.map(p=>[p.id,p.nu]))}, r.players).list;
+  paga.forEach(t=>f.push([t.from.id, t.to.id]));
   passo("fine", conAcc.length ? "Si pagano le accuse" : "Nessuna accusa", resto, f);
+  out[out.length-1].paga = paga.map(t=>t.from.name+" → "+t.to.name+" "+corto(t.v));
   return out;
 }
 function rpApri(mani, titolo){
@@ -3995,7 +3998,7 @@ function rpVai(i, anima){
     return `<div class="posto" data-rseat="${p.id}" style="left:calc(36px + (100% - 72px) * ${pos[k].x.toFixed(4)});top:${(28+(H-56)*pos[k].y).toFixed(1)}px"><div class="sedia ${gioca||acc?"has":""} ${croce?"croce":""} ${v.gioca&&!gioca&&!croce&&!acc?"fuori":""} ${x.tipo==="accusa"&&v.acc[v.acc.length-1]===p.id?"cur":""}" style="--pc:${col(p)}"><span class="dot"></span>${nomeSedia(p)}${acc?`<span class="pa">${p.acc.map(esc).join(" + ")}</span>`:""}<span class="rp-saldo num ${s>0?"gain-t":s<0?"loss-t":""}">${corto(s)}</span></div>${segni}${m?`<span class="rp-delta num ${m>0?"su":"giu"}">${m>0?"+":"−"}${corto(Math.abs(m))}</span>`:""}${mie.length||asino?`<span class="presi">${mie.map(j=>`<span class="moneta">${j+1}ª</span>`).join("")}${asino?`<span class="somaro">🫏</span>`:""}</span>`:""}</div>`;
   }).join("");
   const grande = x.tipo==="accusa" ? r.players.find(p=>p.id===v.acc[v.acc.length-1]).acc.find(l=>/napoletana|scala reale/i.test(l)) : null;
-  document.getElementById("rp-tavolo").innerHTML = `<div class="tavolo ${n>11?"fitto":""}" style="height:${H}px">${posti}<div class="centro">${grande?`<b class="rp-grande">${esc(grande)}!</b>`:""}<span class="small muted">${r.giro?"Giro "+r.giro:""}</span></div></div>`;
+  document.getElementById("rp-tavolo").innerHTML = `<div class="tavolo ${n>11?"fitto":""}" style="height:${H}px">${posti}<div class="centro">${grande?`<b class="rp-grande">${esc(grande)}!</b>`:""}<span class="small muted">${r.giro?"Giro "+r.giro:""}</span>${x.paga?`<span class="rp-paga num">${x.paga.map(esc).join("<br>")}</span>`:""}</div></div>`;
   document.getElementById("rp-testo").textContent = x.testo;
   document.getElementById("rp-mano").textContent = "Mano "+(x.h+1)+" di "+rp.mani.length+(r.time?" · ore "+r.time:"");
   document.getElementById("rp-barra").value = rp.i;
@@ -4057,6 +4060,7 @@ function videoFotogramma(g, k, t){ // k = passo, t = millisecondi dall'inizio de
   });
   const grande = ultimo ? r.players.find(p=>p.id===ultimo).acc.find(l=>/napoletana|scala reale/i.test(l)) : null;
   if(grande) txt(grande+"!", cx, cy, 44, {w:800, c:ACC, max:280});
+  (x.paga||[]).forEach((l,j)=>txt(l, cx, cy+(j-(x.paga.length-1)/2)*28, 21, {max:270}));
   const dur = 600/rp.vel;
   x.flussi.slice(0,30).forEach(([da,a],j)=>{ const z = (t-j*40)/dur; if(z<=0 || z>=1 || !dove[da] || !dove[a]) return;
     const e = z<.5 ? 2*z*z : 1-2*(1-z)*(1-z); tondo(dove[da].x+(dove[a].x-dove[da].x)*e, dove[da].y+(dove[a].y-dove[da].y)*e, 11, "#ecc146"); });
@@ -4110,6 +4114,46 @@ function videoApri(){
 }
 document.addEventListener("visibilitychange", ()=>{ if(!vid || vid.file) return; const r = vid.reg; if(document.hidden && r.state==="recording") r.pause(); else if(!document.hidden && r.state==="paused") r.resume(); });
 function videoChiudi(){ if(!vid) return; const io = vid; vid = null; cancelAnimationFrame(io.raf); if(io.reg.state!=="inactive") io.reg.stop(); if(io.blocco) io.blocco.release().catch(()=>{}); io.el.remove(); }
+/* ---------- Correggi chi fa carte in una serata chiusa ---------- */
+// Da chi ha iniziato, le carte passano al posto successivo a ogni mano; chi fa carte mette le basi.
+function mazziereATurno(mani, primo){
+  let maz = primo, giro = 1, prima = null;
+  return mani.map((r,h)=>{
+    const ids = r.players.map(p=>p.id);
+    if(h){ const v = prima.indexOf(maz); let k = 1; while(!ids.includes(prima[(v+k)%prima.length])) k++; maz = prima[(v+k)%prima.length]; if(maz===primo) giro++; }
+    prima = ids;
+    const n = ids.length, da = Math.max(0, ids.indexOf(primo));
+    return {...r, maz, giroDa:primo, giro, mano:(ids.indexOf(maz)-da+n)%n+1};
+  });
+}
+function mazApri(x){
+  const chi = x.mani[0].players;
+  mazChiudi();
+  const el = document.createElement("div"); el.className = "who"; el.id = "maz-corr";
+  el.innerHTML = `<div class="card maz-box" role="dialog" aria-label="Chi fa carte"><h2>Chi ha iniziato a fare carte?</h2>
+    <p class="small muted">Poi le carte passano in senso antiorario a ogni mano, e chi le fa mette le basi.</p>
+    <div class="chips">${chi.map(p=>`<button class="chip" data-mz="${p.id}">${esc(p.name)}</button>`).join("")}</div><div id="maz-prova"></div>
+    <div class="btn-row">${x.originale?`<button class="btn" data-mz="#annulla">Torna com'era</button>`:""}<button class="btn" data-mz="#chiudi">Chiudi</button><button class="btn primary" data-mz="#ok" disabled>Applica</button></div></div>`;
+  let mani = null;
+  const salva = (nuove, msg)=>{ x.mani = nuove; x.salvata = false;
+    const u = nuove[nuove.length-1], i = u.players.findIndex(p=>p.id===u.maz);
+    if(i>=0){ const m = u.players[(i+1)%u.players.length].id; x.tavolo = {mazziere:m, giroDa:u.giroDa, giro:u.giro+(m===u.giroDa?1:0)}; }
+    mazChiudi(); render(); toast(msg); };
+  el.addEventListener("click", ev=>{ const b = ev.target.closest("[data-mz]"); if(!b) return; const k = b.dataset.mz;
+    if(k==="#chiudi") return mazChiudi();
+    if(k==="#annulla"){ const o = x.originale; delete x.originale; x.tavolo = o.tavolo; return salva(o.mani, "Serata tornata com'era"); }
+    if(k==="#ok"){ if(!mani) return; if(!x.originale) x.originale = {mani:x.mani, tavolo:x.tavolo}; return salva(mani, "Serata corretta"); }
+    mani = mazziereATurno(x.mani, k);
+    el.querySelectorAll(".chip").forEach(c=>c.classList.toggle("have", c===b));
+    el.querySelector('[data-mz="#ok"]').disabled = false;
+    const prima = totals(x.mani), dopo = totals(mani), senza = x.mani.filter(r=>!(r.basi||[]).some(Boolean)).length;
+    const ids = [...new Set(mani.flatMap(r=>r.players.map(p=>p.id)))].sort((a,b)=>dopo[b].sum-dopo[a].sum);
+    el.querySelector("#maz-prova").innerHTML = `<table class="tb"><thead><tr><th>Giocatore</th><th>Ora</th><th>Dopo</th></tr></thead><tbody>${ids.map(id=>`<tr><td>${esc(dopo[id].name)}</td><td>${corto(prima[id].sum)}</td><td><b>${corto(dopo[id].sum)}</b></td></tr>`).join("")}</tbody></table>
+      <p class="small muted">${mani.length} mani.${senza?" In "+senza+" non ci sono basi segnate: lì nessuno le paga.":""}</p>`;
+  });
+  document.body.appendChild(el);
+}
+function mazChiudi(){ const el = document.getElementById("maz-corr"); if(el) el.remove(); }
 /* ---------- Serate ---------- */
 const due = n => String(n).padStart(2,"0");
 const giorno = d => d.getFullYear()+"-"+due(d.getMonth()+1)+"-"+due(d.getDate());
@@ -4144,7 +4188,7 @@ function sezioneSerate(){
   const l = serate(); if(!l.length) return "";
   return `<section class="card"><h2>Serate chiuse</h2><div class="rounds">
     ${l.slice().reverse().map(x=>`<div class="round"><div class="li" style="border:0;padding:0"><b>${esc(nomeSerata(x))}</b><span class="small muted">${x.mani.length} ${x.mani.length===1?"mano":"mani"}${x.salvata?" · salvata":" · da salvare"}</span></div>
-      <div class="btn-row"><button class="btn primary" data-act="rivedi" data-id="${x.id}">▶︎ Rivedi</button></div>
+      <div class="btn-row"><button class="btn primary" data-act="rivedi" data-id="${x.id}">▶︎ Rivedi</button><button class="btn" data-act="maz-corr" data-id="${x.id}">✏️ Chi fa carte</button></div>
       <div class="btn-row"><button class="btn" data-act="serata-apri" data-id="${x.id}">🌟 Astro e salvataggio</button><button class="btn danger" data-act="serata-elimina" data-id="${x.id}" id="del-${x.id}">Elimina</button></div></div>`).join("")}
     </div>
     ${S.history.length ? "" : `<div class="btn-row"><button class="btn" data-act="riapri-serata" id="riapribtn">↩︎ Riapri l'ultima serata</button></div>`}
@@ -4554,6 +4598,7 @@ document.addEventListener("click", ev=>{
   if(a==="serata-elimina"){ const id = el.dataset.id; confirmTwice("del-"+id,"Elimina",()=>{ S.serate = serate().filter(x=>x.id!==id); render(); toast("Serata eliminata"); },"Per sempre: tocca ancora"); return; }
   if(a==="riapri-serata"){ confirmTwice("riapribtn","↩︎ Riapri l'ultima serata",riapriSerata); return; }
   if(a==="rivedi"){ const x = serate().find(y=>y.id===el.dataset.id); if(x) rpApri(x.mani, nomeSerata(x)); return; }
+  if(a==="maz-corr"){ const x = serate().find(y=>y.id===el.dataset.id); if(x) mazApri(x); return; }
   if(a==="rivedi-corso"){ rpApri(S.history, "Serata in corso"); return; }
   if(a==="serata-apri"){ const x = serate().find(y=>y.id===el.dataset.id); if(x) astroApri(x); return; }
   if(a==="astro-close"){ astroChiudi(); return; }
