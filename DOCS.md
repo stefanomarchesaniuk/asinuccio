@@ -45,6 +45,7 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 ## Correzione di chi fa carte
 - "✏️ Chi fa carte" su una serata chiusa: `mazziereATurno()` riscrive `maz`, `giroDa`, `giro`, `mano` (rotazione di un posto a mano), con anteprima dei saldi. L'originale resta in `x.originale` ("Torna com'era"). Dopo, la serata va risalvata su iCloud.
 - Nel replay i pagamenti delle accuse usano `pagamenti()` (gli stessi dell'app), un passo `incasso` per ogni vincitore: frecce da chi paga (`rpFrecce()`, monete in movimento, importo a metà), gli altri sbiaditi. Stesso disegno nel video.
+- Al passo `accusa` il centro mostra tre carte di esempio (`rpMano()`, cercate con `valuta()`): quelle vere non si salvano.
 
 ## Codice
 - "🔄 Aggiorna app" (Impostazioni): `aggiornaApp()` riscarica la pagina con `cache:"reload"` e ricarica; localStorage resta.

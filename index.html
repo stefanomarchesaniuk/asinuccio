@@ -416,6 +416,12 @@ nav button[aria-current="page"]{color:var(--accent)}
 .rp-frecce{position:absolute; left:0; top:0; overflow:visible; pointer-events:none}
 .rp-importo{position:absolute; transform:translate(-50%,-50%); background:var(--surface); border:2px solid var(--pc); color:var(--ink); border-radius:999px; padding:0 7px; font-size:12px; font-weight:800; white-space:nowrap; z-index:2; pointer-events:none}
 .rp-testo.incasso{font-size:22px; font-weight:800}
+.rp-mano{display:flex; justify-content:center; padding:4px 0; animation:rp-entra .35s ease-out}
+.rp-mano .carta{width:52px; border-radius:6px; margin:0 -2px; box-shadow:0 4px 10px rgba(0,0,0,.25); transform-origin:50% 120%}
+.rp-mano .carta:nth-child(1){transform:rotate(-9deg)} .rp-mano .carta:nth-child(3){transform:rotate(9deg)}
+.rp-nome{font-size:15px}
+@keyframes rp-entra{from{opacity:0; transform:translateY(14px) scale(.85)}}
+@media (prefers-reduced-motion: reduce){.rp-mano{animation:none}}
 .rp-grande{font-family:var(--font-display); font-size:22px}
 .rp-comandi{position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:6px; align-items:center}
 .rp-comandi input{width:100%; max-width:500px; accent-color:var(--accent)}
@@ -3923,7 +3929,7 @@ function barre(rows){
 }
 /* ---------- Rivedi: replay di una serata, in sola lettura (non tocca S) ---------- */
 let rp = null;
-const RP_TEMPO = {via:1300, gioca:1300, base:900, asini:1400, accusa:1100, incasso:2400, fine:1500};
+const RP_TEMPO = {via:1300, gioca:1300, base:900, asini:1400, accusa:2400, incasso:2400, fine:1500};
 // Passi di una mano: quanto è già visibile e quanto si è mosso sui saldi.
 function rpPassi(r, h){
   const nome = id => (r.players.find(p=>p.id===id)||{}).name || "?", val = (r.val&&r.val.basi) || S.basi, n = r.players.length;
@@ -4008,7 +4014,7 @@ function rpVai(i, anima){
     return `<div class="posto" data-rseat="${p.id}" style="${x.incasso && x.incasso.a!==p.id && !x.incasso.da.some(d=>d[0]===p.id)?"opacity:.35;":""}left:calc(36px + (100% - 72px) * ${pos[k].x.toFixed(4)});top:${(28+(H-56)*pos[k].y).toFixed(1)}px"><div class="sedia ${gioca||acc?"has":""} ${croce?"croce":""} ${!x.incasso&&v.gioca&&!gioca&&!croce&&!acc?"fuori":""} ${x.tipo==="accusa"&&v.acc[v.acc.length-1]===p.id?"cur":""}" style="--pc:${col(p)}"><span class="dot"></span>${nomeSedia(p)}${acc?`<span class="pa">${p.acc.map(esc).join(" + ")}</span>`:""}<span class="rp-saldo num ${s>0?"gain-t":s<0?"loss-t":""}">${corto(s)}</span></div>${segni}${m && !(x.incasso && x.incasso.a!==p.id)?`<span class="rp-delta num ${m>0?"su":"giu"}">${m>0?"+":"−"}${corto(Math.abs(m))}</span>`:""}${mie.length||asino?`<span class="presi">${mie.map(j=>`<span class="moneta">${j+1}ª</span>`).join("")}${asino?`<span class="somaro">🫏</span>`:""}</span>`:""}</div>`;
   }).join("");
   const grande = x.tipo==="accusa" ? r.players.find(p=>p.id===v.acc[v.acc.length-1]).acc.find(l=>/napoletana|scala reale/i.test(l)) : null;
-  document.getElementById("rp-tavolo").innerHTML = `<div class="tavolo ${n>11?"fitto":""}" style="height:${H}px">${posti}<div class="centro" data-rseat="centro">${v.centro.length?`<div class="monete">${v.centro.map(j=>`<span class="moneta m${j}">${j+1}ª</span>`).join("")}</div>`:""}${grande?`<b class="rp-grande">${esc(grande)}!</b>`:""}<span class="small muted">${r.giro?"Giro "+r.giro:""}</span></div></div>`;
+  document.getElementById("rp-tavolo").innerHTML = `<div class="tavolo ${n>11?"fitto":""}" style="height:${H}px">${posti}<div class="centro" data-rseat="centro">${v.centro.length?`<div class="monete">${v.centro.map(j=>`<span class="moneta m${j}">${j+1}ª</span>`).join("")}</div>`:""}${(()=>{ const a = rpAccusa(x); return !a || !a.carte ? "" : `<div class="rp-mano" style="--pc:${col(a.p)}">${a.carte.map(c=>cartaHtml(c)).join("")}</div><b class="${grande?"rp-grande":"rp-nome"}">${esc(a.p.acc.join(" + "))}${grande?"!":""}</b><span class="small muted">carte di esempio</span>`; })()}${x.tipo==="accusa"?"":`<span class="small muted">${r.giro?"Giro "+r.giro:""}</span>`}</div></div>`;
   const banner = document.getElementById("rp-testo"); banner.textContent = x.testo;
   banner.style.color = x.incasso ? col(r.players.find(p=>p.id===x.incasso.a)) : "";
   banner.classList.toggle("incasso", !!x.incasso);
@@ -4018,6 +4024,32 @@ function rpVai(i, anima){
   const ids = new Set([...Object.keys(prima), ...r.players.map(p=>p.id)]);
   document.getElementById("rp-classifica").innerHTML = barre([...ids].map(id=>{ const p = r.players.find(q=>q.id===id) || prima[id]; return {id, name:p.name, ci:p.ci, sum:saldo(id), active:true}; }).sort((a,b)=>b.sum-a.sum));
   if(anima) rpVola(x);
+}
+// Le carte vere non si salvano: si sceglie una mano di esempio che dà proprio quelle accuse.
+const rpMani = new Map(), rpImg = new Map();
+function rpMano(labels, seme){
+  const vuole = labels.map(l=>(S.presets.find(q=>q.label===l) || DEFAULT_PRESETS.find(q=>q.label===l) || {}).id);
+  if(vuole.some(id=>!id)) return null;
+  const chiave = vuole.slice().sort().join();
+  if(!rpMani.has(chiave)){
+    const mazzo = [], buone = [], larghe = [], extra = {pxar:vuole.includes("pxar"), pxpa:vuole.includes("pxpa")};
+    for(let s=0;s<4;s++) for(let v=1;v<=10;v++) mazzo.push({v,s});
+    for(let i=0;i<38;i++) for(let j=i+1;j<39;j++) for(let k=j+1;k<40;k++){
+      const c = [mazzo[i],mazzo[j],mazzo[k]], ids = valuta(c, extra).list.map(a=>a.id);
+      if(vuole.every(id=>ids.includes(id))) (ids.every(id=>vuole.includes(id)) ? buone : larghe).push(c.sort((a,b)=>a.v-b.v));
+    }
+    rpMani.set(chiave, buone.length ? buone : larghe); // es. 15 + 20 è per forza anche Frush
+  }
+  const l = rpMani.get(chiave); return l.length ? l[(seme*137+41)%l.length] : null;
+}
+function rpImmagine(c){
+  const k = c.v+"-"+c.s; if(!rpImg.has(k)){ const i = new Image(); i.src = imgCarta(c.v,c.s); rpImg.set(k,i); } return rpImg.get(k);
+}
+// Mano di chi sta accusando nel passo x (null negli altri passi).
+function rpAccusa(x){
+  if(x.tipo!=="accusa") return null;
+  const r = rp.mani[x.h], id = x.v.acc[x.v.acc.length-1], i = r.players.findIndex(p=>p.id===id), p = r.players[i];
+  return {p, carte:rpMano(p.acc, x.h*11+i)};
 }
 // Freccia dal bordo di chi paga al bordo di chi incassa (hw, hh: metà riquadro).
 function rpTratto(a, b, hw, hh){
@@ -4099,7 +4131,16 @@ function videoFotogramma(g, k, t){ // k = passo, t = millisecondi dall'inizio de
       const mx = f.x1+(f.x2-f.x1)*.28, my = f.y1+(f.y2-f.y1)*.28; scatola(mx-36,my-16,72,32,16,CARTA,col1,3); txt(corto(val), mx, my+1, 20, {w:800}); });
   }
   const grande = ultimo ? r.players.find(p=>p.id===ultimo).acc.find(l=>/napoletana|scala reale/i.test(l)) : null;
-  if(grande) txt(grande+"!", cx, cy, 44, {w:800, c:ACC, max:280});
+  const a = rpAccusa(x);
+  if(a && a.carte){
+    const su = Math.min(1, t/350);
+    g.save(); g.globalAlpha = su; g.translate(cx, cy+(1-su)*30);
+    a.carte.forEach((c,j)=>{ const im = rpImmagine(c); g.save(); g.translate((j-1)*78, 130); g.rotate((j-1)*.16);
+      scatola(-45,-280,90,150,9,"#fff","#c9bfa5",2); if(im.complete && im.naturalWidth) g.drawImage(im, -43,-278, 86,146); g.restore(); });
+    g.restore();
+    txt(a.p.acc.join(" + ")+(grande?"!":""), cx, cy+50, grande?40:30, {w:800, c:grande?ACC:INK, max:300});
+    txt("carte di esempio", cx, cy+84, 18, {c:MUTED});
+  }
   v.centro.forEach((j,m)=>tondo(cx+(m-(v.centro.length-1)/2)*54, cy, 23, "#ecc146", (j+1)+"ª", 20));
   const dur = 600/rp.vel;
   x.flussi.slice(0,30).forEach(([da,a],j)=>{ const z = (t-j*40)/dur; if(z<=0 || z>=1 || !dove[da] || !dove[a]) return;
@@ -4119,6 +4160,7 @@ function videoApri(){
   const cv = document.createElement("canvas"); cv.width = 720; cv.height = 1280;
   if(!tipo || !cv.captureStream || !cv.getContext("2d").roundRect){ toast("Questo telefono non riesce a creare il video"); return; }
   rpFerma();
+  rp.passi.forEach(x=>{ const a = rpAccusa(x); if(a && a.carte) a.carte.forEach(rpImmagine); });
   el.innerHTML = `<p id="vid-stato" aria-live="polite"></p><div class="btn-row"><button class="btn" data-vid="chiudi">Annulla</button><button class="btn primary" data-vid="salva" hidden>Salva o condividi</button></div>`;
   el.prepend(cv); document.body.appendChild(el);
   const g = cv.getContext("2d"), pezzi = [], flusso = cv.captureStream(30);
