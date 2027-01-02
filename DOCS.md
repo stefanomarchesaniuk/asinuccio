@@ -44,6 +44,7 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 - Nel replay i pagamenti delle accuse usano `pagamenti()` (gli stessi dell'app).
 
 ## Codice
+- "🔄 Aggiorna app" (Impostazioni): `aggiornaApp()` riscarica la pagina con `cache:"reload"` e ricarica; localStorage resta.
 - Valori: `S.base` per le piccole; le altre = base x `MULT` salvo `S.custom`; `ricalcola()`, `migra()`. `renderValori()` per chi tiene il tavolo, `renderValoriOspite()` in sola lettura.
 - `valuta()` riconosce le accuse, `COMBO` testi ed esempi, `MAZZO` immagini base64 (righe lunghissime: filtrale quando leggi).
 - Guida: `GUIDE_EASY`, `GUIDE_FULL`; pagine con importi generate da `paginaViva()`.

@@ -4154,6 +4154,12 @@ function mazApri(x){
   document.body.appendChild(el);
 }
 function mazChiudi(){ const el = document.getElementById("maz-corr"); if(el) el.remove(); }
+// Riscarica la pagina saltando la copia tenuta dal telefono; i dati salvati non si toccano.
+function aggiornaApp(){
+  toast("Aggiorno…");
+  fetch(location.href.split("#")[0], {cache:"reload"}).then(r=>{ if(!r.ok) throw 0; return r.text(); })
+    .then(()=>location.reload()).catch(()=>toast("Non riesco ad aggiornare: controlla la connessione"));
+}
 /* ---------- Serate ---------- */
 const due = n => String(n).padStart(2,"0");
 const giorno = d => d.getFullYear()+"-"+due(d.getMonth()+1)+"-"+due(d.getDate());
@@ -4295,9 +4301,9 @@ function renderClassifica(){
 }
 
 function renderImpostazioni(){
-  if(OSPITE) return renderValoriOspite();
+  if(OSPITE) return renderValoriOspite()+`<button class="btn" data-act="aggiorna">🔄 Aggiorna app</button>`;
   const sez = (k,l) => `<button class="btn ${impSel===k?"primary":""}" data-act="impsel" data-s="${k}" aria-pressed="${impSel===k}">${l}</button>`;
-  let h = `<div class="top"><h1>Impostazioni</h1></div>${avvisi()}<div class="btn-row">${sez("giocatori","Giocatori")}${sez("accuse","Valori")}</div>`;
+  let h = `<div class="top"><h1>Impostazioni</h1><button class="btn" data-act="aggiorna">🔄 Aggiorna app</button></div>${avvisi()}<div class="btn-row">${sez("giocatori","Giocatori")}${sez("accuse","Valori")}</div>`;
   if(impSel==="accuse") return h + renderValori();
   h += renderPosti();
   h += `<section class="card"><h2>Giocatori</h2>
@@ -4478,7 +4484,7 @@ function effetto(f){
 
 /* ---------- Azioni ---------- */
 // Tutto ciò che un ospite può fare: niente chiusura mani, giocatori, valori o classifica.
-const AZIONI_OSPITE = new Set(["tab","guidesel","selp","acc","pay","clear","chk-open","chk-close","chk-seme","chk-tab","chk-reset","chk-undo","chk-card","esci"]);
+const AZIONI_OSPITE = new Set(["tab","guidesel","selp","acc","pay","clear","chk-open","chk-close","chk-seme","chk-tab","chk-reset","chk-undo","chk-card","esci","aggiorna"]);
 let armed = null;
 // Riapre l'ultima mano chiusa quando non c'è un passo da annullare (mani chiuse con una versione precedente, o serata riaperta).
 function riapriMano(){
@@ -4543,6 +4549,7 @@ document.addEventListener("click", ev=>{
   if(a==="invita"){ apriInvito(); return; }
   if(a==="mandalink"){ mandaLink(); return; }
   if(a==="chiudi-invito"){ closeWho(); return; }
+  if(a==="aggiorna"){ aggiornaApp(); return; }
   if(a==="esci"){ location.href = location.href.split("#")[0]; return; }
   if(a==="impsel"){ impSel = el.dataset.s; render(); return; }
   if(a==="tab"){ S.tab = el.dataset.tab; window.scrollTo(0,0); render(); return; }
