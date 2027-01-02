@@ -33,6 +33,11 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 - "Chiudi serata" archivia, svuota `S.history`, apre l'Astro con "Salva su iCloud" (`navigator.share` di PNG + JSON; una pagina web non può scrivere in iCloud senza un tocco). Cartella indicata all'utente: iCloud Drive/Asinuccio.
 - Testi dell'Astro a rotazione (`gira()`, indice = numero della serata).
 
+## Rivedi (replay)
+- "▶︎ Rivedi" su ogni serata chiusa e "Rivedi la serata in corso" in Classifica (solo chi tiene il tavolo). Funzioni `rp*`, stile `#rivedi`.
+- Sola lettura: usa solo i dati delle mani (`r.players` è anche l'ordine dei posti), non tocca `S`. `rpPassi()` crea i passi (carte, chi gioca, ogni base, asini, ogni accusa, pagamento); l'ultimo passo allinea i saldi a `contributi(r)`.
+- Comandi: ◀︎ ▶︎ un passo (anche frecce), ⏮︎ ⏭︎ mano, play/pausa, velocità 1×/2×/½×, barra.
+
 ## Codice
 - Valori: `S.base` per le piccole; le altre = base x `MULT` salvo `S.custom`; `ricalcola()`, `migra()`. `renderValori()` per chi tiene il tavolo, `renderValoriOspite()` in sola lettura.
 - `valuta()` riconosce le accuse, `COMBO` testi ed esempi, `MAZZO` immagini base64 (righe lunghissime: filtrale quando leggi).

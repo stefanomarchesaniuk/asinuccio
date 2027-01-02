@@ -406,6 +406,21 @@ nav button[aria-current="page"]{color:var(--accent)}
 .tb th{font-size:12px; color:var(--muted)}
 .tb th:first-child,.tb td:first-child{text-align:left; overflow-wrap:anywhere}
 .tb td:last-child{font-weight:800}
+/* Rivedi */
+#rivedi{position:fixed; inset:0; z-index:50; background:var(--bg); overflow:auto; padding:calc(10px + env(safe-area-inset-top)) 16px calc(150px + env(safe-area-inset-bottom))}
+.rp-in{max-width:520px; margin:0 auto; display:flex; flex-direction:column; gap:10px}
+.rp-testo{font-weight:700; text-align:center; min-height:46px; display:flex; align-items:center; justify-content:center; margin-bottom:6px}
+.rp-saldo{font-size:11px; font-weight:600}
+.rp-delta{position:absolute; top:-12px; left:50%; transform:translateX(-50%); font-size:11px; font-weight:800; padding:1px 6px; border-radius:999px; white-space:nowrap; z-index:1}
+.rp-delta.su{background:var(--gain-soft); color:var(--gain)} .rp-delta.giu{background:var(--loss-soft); color:var(--loss)}
+.rp-grande{font-family:var(--font-display); font-size:22px}
+.rp-comandi{position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--line); padding:8px 10px calc(8px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:6px; align-items:center}
+.rp-comandi input{width:100%; max-width:500px; accent-color:var(--accent)}
+.rp-tasti{display:flex; gap:6px; width:100%; max-width:500px}
+.rp-tasti .btn{flex:1; padding:0; min-width:0; touch-action:manipulation}
+.rp-tasti .btn.primary{flex:1.6}
+.rp-leg{display:flex; gap:18px}
+.moneta.rp-volo{position:fixed; left:0; top:0; width:18px; height:18px; z-index:90; pointer-events:none}
 </style>
 </head>
 <body>
@@ -3893,6 +3908,108 @@ function barre(rows){
       <div class="track" role="img" aria-label="${esc(r.name)} ${eur(r.sum,true)}"><div class="fill ${r.sum>0?"gain":"loss"}" style="width:${Math.abs(r.sum)/max*50}%"></div></div>
       <b class="num ${r.sum>0?"gain-t":r.sum<0?"loss-t":""}">${eur(r.sum,true)}</b></div>`).join("");
 }
+/* ---------- Rivedi: replay di una serata, in sola lettura (non tocca S) ---------- */
+let rp = null;
+const RP_TEMPO = {via:1300, gioca:1300, base:900, asini:1400, accusa:1100, fine:1900};
+// Passi di una mano: quanto è già visibile e quanto si è mosso sui saldi.
+function rpPassi(r, h){
+  const nome = id => (r.players.find(p=>p.id===id)||{}).name || "?", val = (r.val&&r.val.basi) || S.basi, n = r.players.length;
+  const out = [], v = {gioca:false, basi:0, asini:false, acc:[]}, delta = {};
+  const passo = (tipo, testo, mosse={}, flussi=[]) => { for(const id in mosse) delta[id] = (delta[id]||0)+mosse[id]; out.push({h, tipo, testo, mosse, flussi, delta:{...delta}, v:{...v, acc:v.acc.slice()}}); };
+  passo("via", r.maz ? "Dà le carte "+nome(r.maz) : "Si distribuiscono le carte");
+  if((r.gioca&&r.gioca.length) || (r.incrocia&&r.incrocia.length)){
+    v.gioca = true;
+    passo("gioca", [(r.gioca||[]).length ? "Giocano "+elenco(r.gioca.map(nome)) : "Nessuno gioca", (r.incrocia||[]).length ? "incrociano "+elenco(r.incrocia.map(nome)) : ""].filter(Boolean).join(" · "));
+  }
+  (r.basi||[]).forEach((id,k)=>{
+    if(!id) return; const c = val[k], m = {}, f = [];
+    const pagano = r.maz ? [[r.maz, c]] : r.players.map(p=>[p.id, c/n]);
+    m[id] = c; pagano.forEach(([da,q])=>{ m[da] = (m[da]||0)-q; if(da!==id) f.push([da,id]); });
+    v.basi = k+1; passo("base", (k+1)+"ª base a "+nome(id), m, f);
+  });
+  if((r.asini||[]).length){
+    const m = {}, f = [], terza = (r.basi||[])[2];
+    r.players.forEach(p=>{ if(p.an) m[p.id] = p.an; });
+    r.asini.forEach(id=>{ if(terza && id!==terza) f.push([id,terza]); });
+    v.asini = true; passo("asini", "🫏 "+elenco(r.asini.map(nome)), m, f);
+  }
+  const conAcc = r.players.filter(p=>(p.acc||[]).length);
+  conAcc.forEach(p=>{ v.acc.push(p.id); passo("accusa", p.name+": "+p.acc.join(" + ")); });
+  const fine = contributi(r), resto = {}, f = [];
+  r.players.forEach(p=>{ const d = fine[p.id].tot-(delta[p.id]||0); if(Math.abs(d)>1e-6) resto[p.id] = d; });
+  const dare = r.players.filter(p=>p.nu<0).map(p=>[p.id,-p.nu]), avere = r.players.filter(p=>p.nu>0).map(p=>[p.id,p.nu]);
+  for(let i=0,j=0; i<dare.length && j<avere.length;){ const q = Math.min(dare[i][1], avere[j][1]); f.push([dare[i][0], avere[j][0]]); dare[i][1] -= q; avere[j][1] -= q; if(!dare[i][1]) i++; if(!avere[j][1]) j++; }
+  passo("fine", conAcc.length ? "Si pagano le accuse" : "Nessuna accusa", resto, f);
+  return out;
+}
+function rpApri(mani, titolo){
+  if(!mani.length) return; rpChiudi();
+  const passi = [], inizio = [], prima = [], tot = {};
+  mani.forEach((r,h)=>{
+    inizio.push(passi.length); prima.push(Object.fromEntries(Object.entries(tot).map(([id,o])=>[id,{...o}])));
+    passi.push(...rpPassi(r,h));
+    const c = contributi(r); r.players.forEach(p=>{ const o = tot[p.id] || (tot[p.id] = {sum:0}); o.sum += c[p.id].tot; o.name = p.name; o.ci = p.ci; });
+  });
+  const el = document.createElement("div"); el.id = "rivedi"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Replay della serata");
+  el.innerHTML = `<div class="rp-in"><div class="top"><div><h2>${esc(titolo)}</h2><span class="tag" id="rp-mano"></span></div><button class="icon-btn" data-rp="chiudi" aria-label="Chiudi il replay">×</button></div>
+    <section class="card"><p class="rp-testo" id="rp-testo" aria-live="polite"></p><div id="rp-tavolo"></div></section>
+    <section class="card"><h3>Classifica fin qui</h3><div class="bars" id="rp-classifica"></div></section></div>
+    <div class="rp-comandi"><input type="range" id="rp-barra" min="0" max="${passi.length-1}" value="0" aria-label="Punto della serata">
+      <div class="rp-tasti"><button class="btn" data-rp="mano-" aria-label="Mano precedente">⏮︎</button><button class="btn" data-rp="passo-" aria-label="Passo indietro">◀︎</button><button class="btn primary" data-rp="play" id="rp-play"></button><button class="btn" data-rp="passo+" aria-label="Passo avanti">▶︎</button><button class="btn" data-rp="mano+" aria-label="Mano successiva">⏭︎</button><button class="btn" data-rp="vel" id="rp-vel" aria-label="Velocità">1×</button></div>
+      <div class="rp-leg small muted"><span>⏮︎ ⏭︎ mano</span><span>◀︎ ▶︎ un passo</span></div></div>`;
+  el.addEventListener("click", ev=>{ const b = ev.target.closest("[data-rp]"); if(b) rpTasto(b.dataset.rp); });
+  el.addEventListener("input", ev=>{ if(ev.target.id==="rp-barra"){ rpFerma(); rpVai(+ev.target.value); } });
+  document.body.appendChild(el); document.body.style.overflow = "hidden";
+  rp = {el, mani, passi, inizio, prima, i:0, vel:1, timer:null};
+  rpVai(0); rpPlayTesto();
+}
+function rpPlayTesto(){ const b = document.getElementById("rp-play"); b.textContent = rp.timer ? "❚❚" : "▶ Play"; b.setAttribute("aria-label", rp.timer ? "Pausa" : "Riproduci"); }
+function rpFerma(){ if(!rp) return; clearTimeout(rp.timer); rp.timer = null; rpPlayTesto(); }
+function rpAvvia(){ const x = rp.passi[rp.i]; rp.timer = setTimeout(()=>{ if(rp.i>=rp.passi.length-1) return rpFerma(); rpVai(rp.i+1, true); rpAvvia(); }, RP_TEMPO[x.tipo]/rp.vel); rpPlayTesto(); }
+function rpTasto(k){
+  if(k==="chiudi") return rpChiudi();
+  if(k==="vel"){ rp.vel = rp.vel===1 ? 2 : rp.vel===2 ? .5 : 1; document.getElementById("rp-vel").textContent = rp.vel===.5 ? "½×" : rp.vel+"×"; if(rp.timer){ clearTimeout(rp.timer); rpAvvia(); } return; }
+  if(k==="play"){ if(rp.timer) return rpFerma(); if(rp.i>=rp.passi.length-1) rpVai(0); return rpAvvia(); }
+  rpFerma();
+  const h = rp.passi[rp.i].h;
+  if(k==="passo-") rpVai(rp.i-1);
+  if(k==="passo+") rpVai(rp.i+1, true);
+  if(k==="mano-") rpVai(rp.inizio[rp.i>rp.inizio[h] ? h : Math.max(0,h-1)]);
+  if(k==="mano+") rpVai(h+1<rp.inizio.length ? rp.inizio[h+1] : rp.passi.length-1);
+}
+function rpVai(i, anima){
+  rp.i = Math.max(0, Math.min(rp.passi.length-1, i));
+  const x = rp.passi[rp.i], r = rp.mani[x.h], v = x.v, prima = rp.prima[x.h], n = r.players.length;
+  const H = Math.max(360, n*40), pos = postiTavolo(n, H);
+  const saldo = id => Math.round(((prima[id]||{}).sum||0) + (x.delta[id]||0));
+  const posti = r.players.map((p,k)=>{
+    const gioca = v.gioca && (r.gioca||[]).includes(p.id), croce = v.gioca && (r.incrocia||[]).includes(p.id), acc = v.acc.includes(p.id);
+    const mie = [0,1,2].filter(j=>j<v.basi && r.basi[j]===p.id), asino = v.asini && r.asini.includes(p.id), m = Math.round(x.mosse[p.id]||0), s = saldo(p.id);
+    const segni = (r.maz===p.id ? `<span class="segno da" role="img" aria-label="Dà le carte">${SVG_CARTE}</span>` : "") + (r.giroDa===p.id ? `<span class="segno via" role="img" aria-label="Il giro è iniziato qui">${SVG_VIA}</span>` : "");
+    return `<div class="posto" data-rseat="${p.id}" style="left:calc(36px + (100% - 72px) * ${pos[k].x.toFixed(4)});top:${(28+(H-56)*pos[k].y).toFixed(1)}px"><div class="sedia ${gioca||acc?"has":""} ${croce?"croce":""} ${v.gioca&&!gioca&&!croce&&!acc?"fuori":""} ${x.tipo==="accusa"&&v.acc[v.acc.length-1]===p.id?"cur":""}" style="--pc:${col(p)}"><span class="dot"></span>${nomeSedia(p)}${acc?`<span class="pa">${p.acc.map(esc).join(" + ")}</span>`:""}<span class="rp-saldo num ${s>0?"gain-t":s<0?"loss-t":""}">${corto(s)}</span></div>${segni}${m?`<span class="rp-delta num ${m>0?"su":"giu"}">${m>0?"+":"−"}${corto(Math.abs(m))}</span>`:""}${mie.length||asino?`<span class="presi">${mie.map(j=>`<span class="moneta">${j+1}ª</span>`).join("")}${asino?`<span class="somaro">🫏</span>`:""}</span>`:""}</div>`;
+  }).join("");
+  const grande = x.tipo==="accusa" ? r.players.find(p=>p.id===v.acc[v.acc.length-1]).acc.find(l=>/napoletana|scala reale/i.test(l)) : null;
+  document.getElementById("rp-tavolo").innerHTML = `<div class="tavolo ${n>11?"fitto":""}" style="height:${H}px">${posti}<div class="centro">${grande?`<b class="rp-grande">${esc(grande)}!</b>`:""}<span class="small muted">${r.giro?"Giro "+r.giro:""}</span></div></div>`;
+  document.getElementById("rp-testo").textContent = x.testo;
+  document.getElementById("rp-mano").textContent = "Mano "+(x.h+1)+" di "+rp.mani.length+(r.time?" · ore "+r.time:"");
+  document.getElementById("rp-barra").value = rp.i;
+  const ids = new Set([...Object.keys(prima), ...r.players.map(p=>p.id)]);
+  document.getElementById("rp-classifica").innerHTML = barre([...ids].map(id=>{ const p = r.players.find(q=>q.id===id) || prima[id]; return {id, name:p.name, ci:p.ci, sum:saldo(id), active:true}; }).sort((a,b)=>b.sum-a.sum));
+  if(anima) rpVola(x);
+}
+// Monetine da chi paga a chi incassa.
+function rpVola(x){
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const centro = id => { const e = [...rp.el.querySelectorAll("[data-rseat]")].find(q=>q.dataset.rseat===id); if(!e) return null; const b = e.getBoundingClientRect(); return [b.left+b.width/2, b.top+b.height/2]; };
+  x.flussi.slice(0,30).forEach(([da,a],k)=>{
+    const p = centro(da), q = centro(a); if(!p || !q) return;
+    const m = document.createElement("span"); m.className = "moneta rp-volo"; rp.el.appendChild(m);
+    const an = m.animate([{transform:`translate(${p[0]-9}px,${p[1]-9}px)`, opacity:1},{transform:`translate(${q[0]-9}px,${q[1]-9}px)`, opacity:1}], {duration:600/rp.vel, delay:k*40, easing:"ease-in-out", fill:"both"});
+    an.onfinish = ()=>m.remove();
+  });
+}
+function rpChiudi(){ if(!rp) return; clearTimeout(rp.timer); rp.el.remove(); rp = null; document.body.style.overflow = ""; }
+document.addEventListener("keydown", ev=>{ if(!rp) return; const k = {ArrowLeft:"passo-", ArrowRight:"passo+", Escape:"chiudi"}[ev.key]; if(k){ ev.preventDefault(); rpTasto(k); } });
 /* ---------- Serate ---------- */
 const due = n => String(n).padStart(2,"0");
 const giorno = d => d.getFullYear()+"-"+due(d.getMonth()+1)+"-"+due(d.getDate());
@@ -3927,6 +4044,7 @@ function sezioneSerate(){
   const l = serate(); if(!l.length) return "";
   return `<section class="card"><h2>Serate chiuse</h2><div class="rounds">
     ${l.slice().reverse().map(x=>`<div class="round"><div class="li" style="border:0;padding:0"><b>${esc(nomeSerata(x))}</b><span class="small muted">${x.mani.length} ${x.mani.length===1?"mano":"mani"}${x.salvata?" · salvata":" · da salvare"}</span></div>
+      <div class="btn-row"><button class="btn primary" data-act="rivedi" data-id="${x.id}">▶︎ Rivedi</button></div>
       <div class="btn-row"><button class="btn" data-act="serata-apri" data-id="${x.id}">🌟 Astro e salvataggio</button><button class="btn danger" data-act="serata-elimina" data-id="${x.id}" id="del-${x.id}">Elimina</button></div></div>`).join("")}
     </div>
     ${S.history.length ? "" : `<div class="btn-row"><button class="btn" data-act="riapri-serata" id="riapribtn">↩︎ Riapri l'ultima serata</button></div>`}
@@ -3941,6 +4059,7 @@ function renderClassifica(){
     <div class="bars">${barre(rows)}</div>
     ${corso ? `<p class="muted small">I saldi contano già la mano in corso. Statistiche e grafici partono quando la chiudi.</p>` : S.history.length===0 ? `<p class="muted small">Ancora nessuna mano salvata. Chiudi una mano dalla scheda Mano per vedere saldi e statistiche accumularsi.</p>`:""}
   </section>`;
+  if(!OSPITE && S.history.length) h += `<button class="btn" data-act="rivedi-corso">▶︎ Rivedi la serata in corso</button>`;
   if(conPresa(conCorso())) h += `<section class="card"><h2>Da dove arrivano</h2><table class="tb"><thead><tr><th>Giocatore</th><th>Accuse</th><th>Basi</th><th>Asini</th><th>Totale</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${esc(r.name)}${r.nAsino?`<br><span class="small muted">🫏 × ${r.nAsino}</span>`:""}</td><td>${corto(r.acc)}</td><td>${corto(r.basi)}</td><td>${corto(r.asini)}</td><td class="${r.sum<0?"loss-t":r.sum>0?"gain-t":""}">${corto(r.sum)}</td></tr>`).join("")}</tbody></table>
     <p class="small muted">In euro. Le basi sono quelle vinte meno quelle messe quando si danno le carte.${S.history.some(r=>!r.maz && conPresa([r])) ? " Nelle mani senza mazziere segnato il costo è diviso in parti uguali." : ""}</p></section>`;
@@ -4334,6 +4453,8 @@ document.addEventListener("click", ev=>{
     confirmTwice("seratabtn","🌙 Chiudi serata",chiudiSerata, manoInCorso() ? "La mano in corso andrà persa: tocca ancora" : manca ? (manca===1 ? "Manca 1 mano a fine giro: tocca ancora" : "Mancano "+manca+" mani a fine giro: tocca ancora") : ""); return; }
   if(a==="serata-elimina"){ const id = el.dataset.id; confirmTwice("del-"+id,"Elimina",()=>{ S.serate = serate().filter(x=>x.id!==id); render(); toast("Serata eliminata"); },"Per sempre: tocca ancora"); return; }
   if(a==="riapri-serata"){ confirmTwice("riapribtn","↩︎ Riapri l'ultima serata",riapriSerata); return; }
+  if(a==="rivedi"){ const x = serate().find(y=>y.id===el.dataset.id); if(x) rpApri(x.mani, nomeSerata(x)); return; }
+  if(a==="rivedi-corso"){ rpApri(S.history, "Serata in corso"); return; }
   if(a==="serata-apri"){ const x = serate().find(y=>y.id===el.dataset.id); if(x) astroApri(x); return; }
   if(a==="astro-close"){ astroChiudi(); return; }
   if(a==="astro-share"){ astroCondividi(); return; }
