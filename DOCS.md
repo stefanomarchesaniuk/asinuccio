@@ -27,6 +27,9 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 - Indietro/avanti: `S.indietro` e `S.avanti`, fotografie di `FOTO` (massimo 150). Ogni modifica del tavolo passa da `azione(testo, fn)`; la mano chiusa si sposta fra `S.history` e `S.avanti`. Cambiare giocatori o chiudere la serata svuota le due liste (`scordaPassi()`). Senza passi da annullare, la freccia riapre l'ultima mano (`riapriMano()`).
 - `S.ultimi` = accuse e pagamenti della mano appena chiusa, mostrati da `nelGrafo()` fino alle accuse della mano dopo.
 
+## Basi al centro
+- Regola: chi dà le carte mette subito le tre basi al centro e le paga. `basiAlCentro()`: ai passi "gioca" e "basi" quelle non ancora prese sono già scalate dal suo saldo in diretta (solo `totals()` senza argomenti). Quelle che nessuno prende tornano a lui. I saldi delle mani chiuse non cambiano. Nel replay e nel video le monete vanno mazziere > centro > chi le prende.
+
 ## Serate
 - "Elimina" (`serata-elimina`) toglie una serata chiusa dal telefono, con due tocchi; i file già salvati su iCloud restano. `tavolo` nella serata serve a riaprirla allo stesso punto del giro.
 - `S.serate` = serate chiuse: `{id (ISO), mani, valori, salvata}`. "Azzera tutto" NON le cancella. Ogni mano ha `data`, `time`, `val` (valori in vigore).
