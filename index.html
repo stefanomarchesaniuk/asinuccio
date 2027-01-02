@@ -420,6 +420,11 @@ nav button[aria-current="page"]{color:var(--accent)}
 .rp-tasti .btn{flex:1; padding:0; min-width:0; touch-action:manipulation}
 .rp-tasti .btn.primary{flex:1.6}
 .rp-leg{display:flex; gap:18px}
+.rp-video{margin-left:auto}
+#video-serata{position:fixed; inset:0; z-index:95; background:rgba(0,0,0,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; padding:calc(12px + env(safe-area-inset-top)) 16px calc(12px + env(safe-area-inset-bottom)); text-align:center}
+#video-serata canvas{width:auto; max-width:100%; height:62vh; border-radius:14px}
+#video-serata p{color:#fff}
+#video-serata .btn-row{width:100%; max-width:420px}
 .moneta.rp-volo{position:fixed; left:0; top:0; width:18px; height:18px; z-index:90; pointer-events:none}
 </style>
 </head>
@@ -3951,7 +3956,7 @@ function rpApri(mani, titolo){
     const c = contributi(r); r.players.forEach(p=>{ const o = tot[p.id] || (tot[p.id] = {sum:0}); o.sum += c[p.id].tot; o.name = p.name; o.ci = p.ci; });
   });
   const el = document.createElement("div"); el.id = "rivedi"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Replay della serata");
-  el.innerHTML = `<div class="rp-in"><div class="top"><div><h2>${esc(titolo)}</h2><span class="tag" id="rp-mano"></span></div><button class="icon-btn" data-rp="chiudi" aria-label="Chiudi il replay">×</button></div>
+  el.innerHTML = `<div class="rp-in"><div class="top"><div><h2>${esc(titolo)}</h2><span class="tag" id="rp-mano"></span></div><button class="btn rp-video" data-rp="video">🎬 Video</button><button class="icon-btn" data-rp="chiudi" aria-label="Chiudi il replay">×</button></div>
     <section class="card"><p class="rp-testo" id="rp-testo" aria-live="polite"></p><div id="rp-tavolo"></div></section>
     <section class="card"><h3>Classifica fin qui</h3><div class="bars" id="rp-classifica"></div></section></div>
     <div class="rp-comandi"><input type="range" id="rp-barra" min="0" max="${passi.length-1}" value="0" aria-label="Punto della serata">
@@ -3960,7 +3965,7 @@ function rpApri(mani, titolo){
   el.addEventListener("click", ev=>{ const b = ev.target.closest("[data-rp]"); if(b) rpTasto(b.dataset.rp); });
   el.addEventListener("input", ev=>{ if(ev.target.id==="rp-barra"){ rpFerma(); rpVai(+ev.target.value); } });
   document.body.appendChild(el); document.body.style.overflow = "hidden";
-  rp = {el, mani, passi, inizio, prima, i:0, vel:1, timer:null};
+  rp = {el, mani, titolo, passi, inizio, prima, i:0, vel:1, timer:null};
   rpVai(0); rpPlayTesto();
 }
 function rpPlayTesto(){ const b = document.getElementById("rp-play"); b.textContent = rp.timer ? "❚❚" : "▶ Play"; b.setAttribute("aria-label", rp.timer ? "Pausa" : "Riproduci"); }
@@ -3968,6 +3973,7 @@ function rpFerma(){ if(!rp) return; clearTimeout(rp.timer); rp.timer = null; rpP
 function rpAvvia(){ const x = rp.passi[rp.i]; rp.timer = setTimeout(()=>{ if(rp.i>=rp.passi.length-1) return rpFerma(); rpVai(rp.i+1, true); rpAvvia(); }, RP_TEMPO[x.tipo]/rp.vel); rpPlayTesto(); }
 function rpTasto(k){
   if(k==="chiudi") return rpChiudi();
+  if(k==="video") return videoApri();
   if(k==="vel"){ rp.vel = rp.vel===1 ? 2 : rp.vel===2 ? .5 : 1; document.getElementById("rp-vel").textContent = rp.vel===.5 ? "½×" : rp.vel+"×"; if(rp.timer){ clearTimeout(rp.timer); rpAvvia(); } return; }
   if(k==="play"){ if(rp.timer) return rpFerma(); if(rp.i>=rp.passi.length-1) rpVai(0); return rpAvvia(); }
   rpFerma();
@@ -4008,8 +4014,102 @@ function rpVola(x){
     an.onfinish = ()=>m.remove();
   });
 }
-function rpChiudi(){ if(!rp) return; clearTimeout(rp.timer); rp.el.remove(); rp = null; document.body.style.overflow = ""; }
+function rpChiudi(){ videoChiudi(); if(!rp) return; clearTimeout(rp.timer); rp.el.remove(); rp = null; document.body.style.overflow = ""; }
 document.addEventListener("keydown", ev=>{ if(!rp) return; const k = {ArrowLeft:"passo-", ArrowRight:"passo+", Escape:"chiudi"}[ev.key]; if(k){ ev.preventDefault(); rpTasto(k); } });
+/* ---------- Video della serata: lo stesso replay disegnato su canvas e registrato ---------- */
+let vid = null;
+const VIDEO_TIPI = ["video/mp4;codecs=avc1.42E01F","video/mp4","video/webm;codecs=vp9","video/webm"];
+const videoDurata = () => rp.passi.reduce((t,x)=>t+RP_TEMPO[x.tipo]/rp.vel, 0)+4000;
+function videoFotogramma(g, k, t){ // k = passo, t = millisecondi dall'inizio del passo
+  const x = rp.passi[k], r = rp.mani[x.h], v = x.v, prima = rp.prima[x.h], n = r.players.length, W = 720, H = 1280;
+  const css = getComputedStyle(document.documentElement), c = nome => css.getPropertyValue(nome).trim();
+  const INK = c("--ink"), MUTED = c("--muted"), GAIN = c("--gain"), LOSS = c("--loss"), CARTA = c("--surface"), LINEA = c("--line"), ACC = c("--accent"), SANS = "-apple-system, system-ui, sans-serif";
+  const tinta = p => c("--c"+(p.ci % NCOL)) || INK;
+  const scatola = (x,y,w,h,rad,fill,bordo,sp=2,tratto) => { g.beginPath(); g.roundRect(x,y,w,h,rad); if(fill){ g.fillStyle = fill; g.fill(); } if(bordo){ g.setLineDash(tratto?[8,6]:[]); g.lineWidth = sp; g.strokeStyle = bordo; g.stroke(); g.setLineDash([]); } };
+  const txt = (s,x,y,px,o={}) => { const f = p => g.font = (o.w||600)+" "+p+"px "+SANS; f(px); while(px>11 && o.max && g.measureText(s).width>o.max) f(--px); g.fillStyle = o.c||INK; g.textAlign = o.a||"center"; g.textBaseline = "middle"; g.fillText(s,x,y); };
+  const tondo = (x,y,r0,fill,s,px) => { g.beginPath(); g.arc(x,y,r0,0,7); g.fillStyle = fill; g.fill(); g.lineWidth = 2; g.strokeStyle = "#9a7412"; g.stroke(); if(s) txt(s,x,y+1,px,{c:"#3d2b00", w:800}); };
+  const saldo = id => Math.round(((prima[id]||{}).sum||0) + (x.delta[id]||0)), colore = s => s>0?GAIN:s<0?LOSS:MUTED;
+  g.fillStyle = c("--bg"); g.fillRect(0,0,W,H);
+  txt(rp.titolo, W/2, 44, 36, {w:800, max:W-40});
+  txt("Mano "+(x.h+1)+" di "+rp.mani.length+(r.giro?" · giro "+r.giro:"")+(r.time?" · ore "+r.time:""), W/2, 86, 22, {c:MUTED});
+  scatola(20,110,W-40,750,24,CARTA,LINEA);
+  txt(x.testo, W/2, 148, 28, {w:800, max:W-80});
+  const cx = W/2, cy = 515, rx = 262, ry = 285;
+  const pos = postiTavolo(n, 500).map(q=>({x:cx+rx*(2*q.x-1), y:cy+ry*(2*q.y-1)}));
+  const dove = {}; r.players.forEach((p,i)=>dove[p.id] = pos[i]);
+  const ultimo = x.tipo==="accusa" ? v.acc[v.acc.length-1] : null;
+  r.players.forEach((p,i)=>{
+    const q = pos[i], gioca = v.gioca && (r.gioca||[]).includes(p.id), croce = v.gioca && (r.incrocia||[]).includes(p.id), acc = v.acc.includes(p.id);
+    const w = n>11?104:126, h = 88, s = saldo(p.id);
+    g.globalAlpha = v.gioca && !gioca && !croce && !acc ? .5 : 1;
+    scatola(q.x-w/2, q.y-h/2, w, h, 18, CARTA, gioca||acc||croce ? tinta(p) : LINEA, ultimo===p.id ? 7 : gioca||acc||croce ? 4 : 2, croce && !acc);
+    g.fillStyle = tinta(p); g.fillRect(q.x-16, q.y-h/2+10, 32, 5);
+    txt(p.name, q.x, q.y-(acc?14:6), 23, {w:800, max:w-10});
+    if(acc) txt(p.acc.join(" + "), q.x, q.y+9, 17, {w:700, max:w-8});
+    txt(corto(s), q.x, q.y+(acc?30:23), 20, {c:colore(s)});
+    g.globalAlpha = 1;
+    if(r.maz===p.id){ tondo(q.x-w/2+4, q.y-h/2+2, 17, "#fff", "Dà", 16); }
+    const mie = [0,1,2].filter(j=>j<v.basi && r.basi[j]===p.id), asino = v.asini && r.asini.includes(p.id), tot = mie.length+(asino?1:0);
+    mie.forEach((j,m)=>tondo(q.x+(m-(tot-1)/2)*36, q.y+h/2+3, 17, "#ecc146", (j+1)+"ª", 17));
+    if(asino){ const ax = q.x+(mie.length-(tot-1)/2)*36; g.beginPath(); g.arc(ax, q.y+h/2+3, 19, 0, 7); g.fillStyle = "#efe6da"; g.fill(); txt("🫏", ax, q.y+h/2+5, 24); }
+    const m = Math.round(x.mosse[p.id]||0);
+    if(m){ const etich = (m>0?"+":"−")+corto(Math.abs(m)); scatola(q.x-38, q.y-h/2-18, 76, 28, 14, CARTA, m>0?GAIN:LOSS); txt(etich, q.x, q.y-h/2-3, 19, {w:800, c:m>0?GAIN:LOSS}); }
+  });
+  const grande = ultimo ? r.players.find(p=>p.id===ultimo).acc.find(l=>/napoletana|scala reale/i.test(l)) : null;
+  if(grande) txt(grande+"!", cx, cy, 44, {w:800, c:ACC, max:280});
+  const dur = 600/rp.vel;
+  x.flussi.slice(0,30).forEach(([da,a],j)=>{ const z = (t-j*40)/dur; if(z<=0 || z>=1 || !dove[da] || !dove[a]) return;
+    const e = z<.5 ? 2*z*z : 1-2*(1-z)*(1-z); tondo(dove[da].x+(dove[a].x-dove[da].x)*e, dove[da].y+(dove[a].y-dove[da].y)*e, 11, "#ecc146"); });
+  const chi = [...new Set([...Object.keys(prima), ...r.players.map(p=>p.id)])].map(id=>({p:r.players.find(q=>q.id===id) || prima[id], s:saldo(id)})).sort((a,b)=>b.s-a.s);
+  scatola(20,876,W-40,384,24,CARTA,LINEA);
+  txt("Classifica fin qui", W/2, 904, 25, {w:800});
+  const meta = Math.max(1, Math.ceil(chi.length/2)), passoY = Math.min(48, 316/meta);
+  chi.forEach((q,i)=>{ const x0 = i<meta ? 44 : W/2+14, y = 948+(i%meta)*passoY;
+    g.beginPath(); g.arc(x0+8, y, 8, 0, 7); g.fillStyle = tinta(q.p); g.fill();
+    txt((i+1)+". "+q.p.name, x0+26, y, 23, {a:"left", max:180});
+    txt(eur(q.s,true), x0+312, y, 23, {a:"right", w:800, c:colore(q.s)}); });
+}
+function videoApri(){
+  const tipo = window.MediaRecorder && VIDEO_TIPI.find(t=>MediaRecorder.isTypeSupported(t));
+  const el = document.createElement("div"); el.id = "video-serata"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Video della serata");
+  const cv = document.createElement("canvas"); cv.width = 720; cv.height = 1280;
+  if(!tipo || !cv.captureStream || !cv.getContext("2d").roundRect){ toast("Questo telefono non riesce a creare il video"); return; }
+  rpFerma();
+  el.innerHTML = `<p id="vid-stato" aria-live="polite"></p><div class="btn-row"><button class="btn" data-vid="chiudi">Annulla</button><button class="btn primary" data-vid="salva" hidden>Salva o condividi</button></div>`;
+  el.prepend(cv); document.body.appendChild(el);
+  const g = cv.getContext("2d"), pezzi = [], flusso = cv.captureStream(30);
+  videoFotogramma(g, 0, 0);
+  const reg = new MediaRecorder(flusso, {mimeType:tipo, videoBitsPerSecond:3000000});
+  const io = vid = {el, reg, file:null, raf:0, blocco:null};
+  const totale = videoDurata(), stato = el.querySelector("#vid-stato");
+  reg.ondataavailable = e=>{ if(e.data.size) pezzi.push(e.data); };
+  reg.onstop = ()=>{ if(vid!==io) return; flusso.getTracks().forEach(t=>t.stop()); if(io.blocco) io.blocco.release().catch(()=>{});
+    const mp4 = tipo.includes("mp4"), tipoBase = mp4 ? "video/mp4" : "video/webm";
+    io.file = new File(pezzi, "Asinuccio "+giorno(new Date())+(mp4?".mp4":".webm"), {type:tipoBase});
+    stato.textContent = "Video pronto ("+(io.file.size/1e6).toFixed(1).replace(".",",")+" MB)";
+    el.querySelector('[data-vid="salva"]').hidden = false; el.querySelector('[data-vid="chiudi"]').textContent = "Chiudi"; };
+  el.addEventListener("click", ev=>{ const b = ev.target.closest("[data-vid]"); if(!b) return;
+    if(b.dataset.vid==="chiudi") return videoChiudi();
+    const f = io.file; if(!f) return;
+    if(navigator.canShare && navigator.canShare({files:[f]})) navigator.share({files:[f]}).catch(e=>{ if(e && e.name!=="AbortError") toast("Condivisione non riuscita"); });
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href), 60000); } });
+  if(navigator.wakeLock) navigator.wakeLock.request("screen").then(l=>{ io.blocco = l; }).catch(()=>{});
+  reg.start(1000);
+  let k = 0, t = 0, fatto = 0, prec = null;
+  const giro = ora=>{
+    if(vid!==io) return;
+    const dt = prec===null ? 0 : Math.min(100, ora-prec); prec = ora; t += dt; fatto += dt; // se la pagina va in secondo piano il tempo si ferma
+    const ultimoPasso = k===rp.passi.length-1, dura = RP_TEMPO[rp.passi[k].tipo]/rp.vel + (ultimoPasso?4000:0);
+    if(t>=dura){ if(ultimoPasso){ reg.stop(); return; } k++; t = 0; }
+    videoFotogramma(g, k, t);
+    const resta = Math.max(0, Math.ceil((totale-fatto)/1000));
+    stato.textContent = "Creo il video… ancora "+Math.floor(resta/60)+":"+due(resta%60)+". Lascia questa schermata aperta.";
+    io.raf = requestAnimationFrame(giro);
+  };
+  io.raf = requestAnimationFrame(giro);
+}
+document.addEventListener("visibilitychange", ()=>{ if(!vid || vid.file) return; const r = vid.reg; if(document.hidden && r.state==="recording") r.pause(); else if(!document.hidden && r.state==="paused") r.resume(); });
+function videoChiudi(){ if(!vid) return; const io = vid; vid = null; cancelAnimationFrame(io.raf); if(io.reg.state!=="inactive") io.reg.stop(); if(io.blocco) io.blocco.release().catch(()=>{}); io.el.remove(); }
 /* ---------- Serate ---------- */
 const due = n => String(n).padStart(2,"0");
 const giorno = d => d.getFullYear()+"-"+due(d.getMonth()+1)+"-"+due(d.getDate());

@@ -37,6 +37,7 @@ Pagina statica su GitHub Pages (index.html, vanilla JS, italiano, telefono). Pri
 - "▶︎ Rivedi" su ogni serata chiusa e "Rivedi la serata in corso" in Classifica (solo chi tiene il tavolo). Funzioni `rp*`, stile `#rivedi`.
 - Sola lettura: usa solo i dati delle mani (`r.players` è anche l'ordine dei posti), non tocca `S`. `rpPassi()` crea i passi (carte, chi gioca, ogni base, asini, ogni accusa, pagamento); l'ultimo passo allinea i saldi a `contributi(r)`.
 - Comandi: ◀︎ ▶︎ un passo (anche frecce), ⏮︎ ⏭︎ mano, play/pausa, velocità 1×/2×/½×, barra.
+- "🎬 Video": `videoFotogramma()` ridisegna i passi su canvas 720×1280, `MediaRecorder` registra in tempo reale (mp4, altrimenti webm), senza audio, alla velocità scelta. Se cambia l'aspetto del replay, aggiornare anche il disegno su canvas.
 
 ## Codice
 - Valori: `S.base` per le piccole; le altre = base x `MULT` salvo `S.custom`; `ricalcola()`, `migra()`. `renderValori()` per chi tiene il tavolo, `renderValoriOspite()` in sola lettura.
